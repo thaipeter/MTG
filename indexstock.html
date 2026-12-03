@@ -5590,6 +5590,9 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
         // ทุกการเรียก backend ผ่าน fetch ล้มเหลวทันทีด้วย error "ยังไม่ได้เชื่อมต่อ Backend"
         // ใส่ URL เดียวกับที่ใช้ในหน้า QR (qrstock.html) เพราะเป็น backend เดียวกัน
         const GAS_URL = "https://qgcovpqrrnbcxddpfphh.supabase.co/functions/v1/api";
+        const _PART_REQ_FNS = ['webSubmitPartRequest', 'webGetMyPartRequests', 'webListPartRequests', 'webUpdatePartRequest'];
+        function _gasUrlFor(fn, base) { return _PART_REQ_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/part-request') : base; }
+
         const isGAS = (typeof google !== 'undefined' && google.script && google.script.run && typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:');
         window.isGAS = isGAS;
 
@@ -5719,7 +5722,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                         (window._gasLog = window._gasLog || []).push({ fn: fn, ms: ms, ok: ok, n: _attempt }); if (window._gasLog.length > 8) window._gasLog.shift();
                         if (ms > 5000) console.warn('[slow-call] ' + fn + ' ใช้ ' + (ms / 1000).toFixed(1) + ' วิ (ครั้งที่ ' + _attempt + ')');
                     };
-                    fetch(window.GAS_URL, {
+                    fetch(_gasUrlFor(fn, window.GAS_URL), {
                         method: 'POST',
                         headers: { 'Content-Type': 'text/plain' },
                         // ★ เพิ่ม: แนบ session token + requestId ทุก request

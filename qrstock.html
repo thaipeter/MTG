@@ -4685,6 +4685,9 @@ function handleQR(code) {
 // 🚨 วาง URL ของ Web App หลังบ้าน (Google Apps Script) ที่นี่
 // GAS_URL ถูกตั้งค่ากลางไว้ที่ตัวแปร __GAS_URL__ ด้านบนของไฟล์แล้ว (ไม่ต้องแก้ตรงนี้)
 const GAS_URL = (typeof __GAS_URL__ !== 'undefined') ? __GAS_URL__ : '';
+const _PART_REQ_FNS = ['webSubmitPartRequest', 'webGetMyPartRequests', 'webListPartRequests', 'webUpdatePartRequest'];
+function _gasUrlFor(fn, base) { return _PART_REQ_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/part-request') : base; }
+
 
 // 🆕 ═══════════════════════════════════════════════════
 //  OFFLINE DETECTION + RETRY QUEUE (เพิ่มใหม่ ไม่แตะ logic เดิมของ callGAS)
@@ -4831,7 +4834,7 @@ function callGAS(fn, args, onOk, onFail) {
       try { controller.abort('เซิร์ฟเวอร์ตอบกลับช้ากว่าปกติ (อาจกำลังประมวลผลอยู่ และอาจบันทึกสำเร็จแล้ว) กรุณากด "รีเฟรช" เพื่อตรวจสอบผลก่อนทำรายการซ้ำ'); }
       catch (e) { controller.abort(); } // เผื่อเบราว์เซอร์เก่าที่ไม่รองรับ abort(reason)
     }, 55000);
-    fetch(GAS_URL, {
+    fetch(_gasUrlFor(fn, GAS_URL), {
       method: 'POST', headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify({ fn, args: args || [], token: getSessionToken() }), signal: controller.signal
     })
