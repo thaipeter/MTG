@@ -1190,10 +1190,8 @@ body{display:flex;flex-direction:column}
       <input class="ni-input" id="prName" placeholder="เช่น แบริ่ง 6204, สายพานชุดใน" autocomplete="off" maxlength="200" oninput="prSearch()">
       <div class="pr-sug" id="prSug"></div>
     </div>
-    <div class="ni-row">
-      <div class="ni-field"><div class="ni-label">รหัสในคลัง</div><input class="ni-input" id="prCode" placeholder="ถ้ามี" maxlength="60" readonly style="opacity:.7"></div>
-      <div class="ni-field"><div class="ni-label">Part No.</div><input class="ni-input" id="prPartNo" placeholder="รหัสผู้ผลิต" maxlength="100"></div>
-    </div>
+    <!-- ซ่อนไว้ (ไม่แสดงให้กรอก): เก็บรหัส/Part No. ของอะไหล่ที่เลือกจากคลัง เพื่อส่งไปกับคำขอให้แอดมินเห็น -->
+    <input type="hidden" id="prCode"><input type="hidden" id="prPartNo">
     <div class="ni-row">
       <div class="ni-field"><div class="ni-label">จำนวนที่ต้องการ *</div><input class="ni-input" id="prQty" type="number" inputmode="decimal" min="1" value="1"></div>
       <div class="ni-field"><div class="ni-label">หน่วย</div><input class="ni-input" id="prUnit" placeholder="ชิ้น / ตัว / เส้น" maxlength="30"></div>
