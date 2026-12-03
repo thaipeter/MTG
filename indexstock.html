@@ -3276,6 +3276,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                         <ul class="nav nav-tabs px-4 pt-3 border-bottom-0" style="background:transparent!important;" id="orderTabs" role="tablist">
                             <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabToolsOrders" type="button"><i class="fas fa-heart-broken text-danger me-1"></i> งานซ่อมเครื่องมือ<span class="badge bg-danger rounded-pill ms-2 shadow-sm" id="badge-low-tools" style="display:none;">0</span></button></li>
                             <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabItemsOrders" type="button"><i class="fas fa-shopping-cart text-info me-1"></i> อะไหล่ต้องสั่งเติม<span class="badge bg-danger rounded-pill ms-2 shadow-sm" id="badge-low-items" style="display:none;">0</span></button></li>
+                            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabPartReq" type="button" onclick="loadPartRequests()"><i class="fas fa-screwdriver-wrench text-primary me-1"></i> คำขอสั่งอะไหล่<span class="badge bg-danger rounded-pill ms-2 shadow-sm" id="badge-part-req" style="display:none;">0</span></button></li>
                             <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabPO" type="button"><i class="fas fa-file-invoice text-warning me-1"></i> ติดตาม PO ตกค้าง<span class="badge bg-warning text-dark rounded-pill ms-2 shadow-sm" id="badge-pending-po" style="display:none;">0</span></button></li>
                         </ul>
                         <div class="tab-content border-top">
@@ -3289,6 +3290,14 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                                 <div id="orderPickedWrap" class="mb-4"></div>
                                 <div id="orderItemsCardList" style="display:flex;flex-direction:column;gap:10px"></div>
                                 <div style="display:none"><table class="table table-hover align-middle mb-0" id="orderItemsTable"><thead><tr><th>รหัส</th><th>ชื่ออะไหล่</th><th>หมวดหมู่</th><th class="text-center">คงเหลือ (Stock)</th><th class="text-center text-primary">จุดสั่งซื้อ (Min)</th><th>หน่วย</th></tr></thead><tbody></tbody></table></div>
+                            </div>
+                            <div class="tab-pane fade p-4" id="tabPartReq">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                    <div class="text-muted small">คำขอที่พนักงานแจ้งจากแอปมือถือ พร้อมรูปจุดที่เสีย</div>
+                                    <div class="d-flex gap-2"><select class="form-select form-select-sm" id="partReqFilter" onchange="loadPartRequests()" style="width:auto"><option value="new">รอดำเนินการ</option><option value="ordered">สั่งแล้ว</option><option value="received">ของเข้าแล้ว</option><option value="rejected">ไม่อนุมัติ</option><option value="all">ทั้งหมด</option></select>
+                                    <button class="btn btn-sm btn-outline-secondary" onclick="loadPartRequests()"><i class="fas fa-sync-alt"></i></button></div>
+                                </div>
+                                <div id="partReqList" style="display:flex;flex-direction:column;gap:10px"></div>
                             </div>
                             <div class="tab-pane fade p-4" id="tabPO">
                                 <!-- Sub-tabs สำหรับ PO -->
@@ -6415,6 +6424,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                     if(sectionId === 'qrManagement' && typeof filterQRTable === 'function') filterQRTable();
                     if(sectionId === 'history' && typeof loadAuditFromServer === 'function') loadAuditFromServer(true);
                     if(sectionId === 'monthlyOrders' && typeof renderHistoryPOTableWithFilter === 'function') renderHistoryPOTableWithFilter(allData.pendingPOs || []);
+                    if(sectionId === 'monthlyOrders' && typeof loadPartRequests === 'function') loadPartRequests(true);
                     if(sectionId === 'settings') {
                         setTimeout(function(){ if(typeof syncMasterDataTags === 'function') syncMasterDataTags(); }, 50);
                     }
@@ -9489,6 +9499,58 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                 });
             });
             renderOrderPicked();
+        }
+
+
+        // ═══════════════════════════════════════════════════
+        // ★ คำขอสั่งอะไหล่จากแอปมือถือ (พนักงานแจ้งพร้อมรูปจุดที่เสีย)
+        // ═══════════════════════════════════════════════════
+        const PART_REQ_STATUS = { new: 'รอดำเนินการ', ordered: 'สั่งแล้ว', received: 'ของเข้าแล้ว', rejected: 'ไม่อนุมัติ' };
+        const PART_REQ_COLOR = { new: '#f59e0b', ordered: '#38bdf8', received: '#34d399', rejected: '#ef5350' };
+        let _partReqCache = [];
+        function _partReqDate(iso) { try { return new Date(iso).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', year: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
+        function loadPartRequests(silent) {
+            const el = document.getElementById('partReqList'); if (!el) return;
+            const filter = (document.getElementById('partReqFilter') || {}).value || 'new';
+            if (!silent) el.innerHTML = '<div class="text-center py-4 text-muted"><i class="fas fa-spinner fa-spin"></i> กำลังโหลด...</div>';
+            callGAS('webListPartRequests', [{ status: filter, userId: currentUserProfile.uid }], res => {
+                _partReqCache = (res && res.requests) || [];
+                renderPartRequests(filter);
+            }, err => { el.innerHTML = '<div class="text-center py-4 text-danger">โหลดไม่สำเร็จ: ' + escapeHtml(String(err)) + '</div>'; });
+            if (filter !== 'new') callGAS('webListPartRequests', [{ status: 'new', userId: currentUserProfile.uid }], res => _partReqBadge(((res && res.requests) || []).length), () => {});
+        }
+        function _partReqBadge(n) { const b = document.getElementById('badge-part-req'); if (b) { b.innerText = n; b.style.display = n > 0 ? 'inline-block' : 'none'; } }
+        function renderPartRequests(filter) {
+            const el = document.getElementById('partReqList'); if (!el) return;
+            if (filter === 'new') _partReqBadge(_partReqCache.length);
+            if (!_partReqCache.length) { el.innerHTML = '<div class="text-center py-5 text-muted"><i class="fas fa-inbox fs-3 d-block mb-2"></i> ไม่มีคำขอ</div>'; return; }
+            el.innerHTML = _partReqCache.map(r => {
+                const st = r.status || 'new', col = PART_REQ_COLOR[st] || '#888';
+                const photos = (r.photos || []).map(u => `<img src="${escapeHtml(u)}" onclick="window.open('${escapeHtml(u)}','_blank')" style="width:84px;height:84px;object-fit:cover;border-radius:8px;cursor:pointer;border:1px solid #2a2f3d">`).join('');
+                const btn = (s, label, cls) => st === s ? '' : `<button class="btn btn-sm ${cls}" onclick="updatePartRequest(${r.id}, '${s}')">${label}</button>`;
+                return `<div style="background:#20242f;border-radius:10px;padding:14px;border:1px solid #2a2f3d">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                        <div style="color:#fff;font-weight:600;font-size:15px">${escapeHtml(r.itemName)}${r.urgency === 'urgent' ? ' <span class="badge bg-danger ms-1">ด่วน</span>' : ''}</div>
+                        <span style="background:${col}22;color:${col};font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;white-space:nowrap">${escapeHtml(PART_REQ_STATUS[st] || st)}</span>
+                    </div>
+                    <div style="font-size:12px;color:#9ca3af;margin-bottom:6px">จำนวน <b style="color:#e5e7eb">${formatNumber(r.qty)}</b> ${escapeHtml(r.unit || '')}${r.partNo ? ' · P/N ' + escapeHtml(r.partNo) : ''}${r.itemCode ? ' · ' + escapeHtml(r.itemCode) : ''} · โดย ${escapeHtml(r.userName)} · ${escapeHtml(_partReqDate(r.createdAt))}</div>
+                    <div style="color:#e5e7eb;font-size:13px;margin-bottom:8px;white-space:pre-wrap">${escapeHtml(r.reason)}</div>
+                    <div class="d-flex flex-wrap gap-2 mb-2">${photos}</div>
+                    ${r.adminNote ? `<div style="font-size:12px;color:#38bdf8;margin-bottom:8px"><i class="fas fa-comment-dots me-1"></i>${escapeHtml(r.adminNote)}${r.handledBy ? ' — ' + escapeHtml(r.handledBy) : ''}</div>` : ''}
+                    <div class="d-flex flex-wrap gap-2">${btn('ordered', '<i class="fas fa-shopping-cart me-1"></i>สั่งแล้ว', 'btn-outline-info')}${btn('received', '<i class="fas fa-check me-1"></i>ของเข้าแล้ว', 'btn-outline-success')}${btn('rejected', '<i class="fas fa-ban me-1"></i>ไม่อนุมัติ', 'btn-outline-danger')}${btn('new', 'ย้อนกลับเป็นรอดำเนินการ', 'btn-outline-secondary')}</div>
+                </div>`;
+            }).join('');
+        }
+        function updatePartRequest(id, status) {
+            const r = _partReqCache.find(x => x.id === id); if (!r) return;
+            Swal.fire({ title: PART_REQ_STATUS[status], text: r.itemName, input: 'text', inputValue: r.adminNote || '', inputPlaceholder: 'หมายเหตุถึงผู้แจ้ง (ไม่บังคับ) เช่น คาดว่าของเข้า 10 ธ.ค.', showCancelButton: true, confirmButtonText: 'บันทึก', cancelButtonText: 'ยกเลิก' })
+                .then(res => {
+                    if (!res.isConfirmed) return;
+                    callGAS('webUpdatePartRequest', [{ id, status, adminNote: res.value || '', userId: currentUserProfile.uid, userName: currentUserProfile.name }], out => {
+                        if (out && out.success === false) { Swal.fire({ icon: 'error', title: 'บันทึกไม่สำเร็จ', text: out.error || '' }); return; }
+                        loadPartRequests(true);
+                    }, err => Swal.fire({ icon: 'error', title: 'บันทึกไม่สำเร็จ', text: String(err) }));
+                });
         }
 
         function renderMonthlyOrders(damagedItems, lowItems, pos) {
