@@ -2755,6 +2755,12 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                             <span class="badge bg-danger rounded-pill position-absolute top-0 start-100 translate-middle d-none" id="navApprovalBellBadge" style="font-size:0.55rem; padding:2px 4px;">0</span>
                         </div>
 
+                        <!-- คำขอสั่งอะไหล่จากพนักงาน (พร้อมรูป) -->
+                        <div style="position:relative; cursor:pointer;" onclick="goToPartRequests()" class="admin-only-element" title="คำขอสั่งอะไหล่จากพนักงาน">
+                            <i class="fas fa-screwdriver-wrench" style="font-size:18px; color:var(--text-main);"></i>
+                            <span class="badge bg-danger rounded-pill position-absolute top-0 start-100 translate-middle d-none" id="navPartReqBadge" style="font-size:0.55rem; padding:2px 4px;">0</span>
+                        </div>
+
                         <div class="dropdown">
                             <a class="d-flex align-items-center gap-2 text-decoration-none" href="#" role="button" data-bs-toggle="dropdown" style="cursor:pointer;padding:6px 8px">
                                 <div style="width:30px;height:30px;background:#222;border:1px solid #333;display:flex;align-items:center;justify-content:center;border-radius:3px"><i class="fas fa-user" style="font-size:12px;color:#888"></i></div>
@@ -8247,6 +8253,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                 if (!window._globalBadgePollStarted && currentUserProfile && currentUserProfile.role === 'admin') {
                     window._globalBadgePollStarted = true;
                     refreshPendingApprovalBadge();
+                    _refreshPartReqNavBadge(true);
                     // ★ แก้: เดิมไม่เก็บ interval id ไว้เลย ทำให้ตอน logout เช็คจำนวนคำขอนี้ยังรันอยู่เบื้องหลัง
                     // ต่อไปเรื่อยๆ ทุก 15 วิ (ยิง request ค้างแม้ล็อกเอาต์ไปแล้ว) และ flag ก็ไม่เคย reset ทำให้
                     // ล็อกอินใหม่รอบถัดไปในหน้าเดียวกันจะไม่เริ่ม poll ให้อีกเลย
@@ -16121,7 +16128,34 @@ function _doSubmitTransaction(payload, submitBtn, originalText) {
             } else { done.u = true; finish(); }
         }
 
+        // ── ป้ายตัวเลข "คำขอสั่งอะไหล่" ที่แถบบน (เช็คทุก ~60 วิ ไม่ว่าอยู่หน้าไหน) + เด้งแจ้งเมื่อมีคำขอใหม่ ──
+        let _partReqLastCount = null, _partReqLastPoll = 0;
+        function _refreshPartReqNavBadge(force) {
+            if (!currentUserProfile || currentUserProfile.role !== 'admin') return;
+            if (!force && Date.now() - _partReqLastPoll < 55000) return;
+            _partReqLastPoll = Date.now();
+            callGAS('webListPartRequests', [{ status: 'new', userId: currentUserProfile.uid }], function (res) {
+                const n = (res && res.requests) ? res.requests.length : 0;
+                const el = document.getElementById('navPartReqBadge');
+                if (el) { el.textContent = n > 99 ? '99+' : n; el.classList.toggle('d-none', n <= 0); }
+                if (typeof _partReqBadge === 'function') _partReqBadge(n);
+                if (_partReqLastCount !== null && n > _partReqLastCount && typeof Swal !== 'undefined') {
+                    Swal.fire({ toast: true, position: 'top-end', icon: 'info', title: 'มีคำขอสั่งอะไหล่ใหม่ ' + (n - _partReqLastCount) + ' รายการ', showConfirmButton: false, timer: 6000 });
+                }
+                _partReqLastCount = n;
+            }, function () {});
+        }
+        function goToPartRequests() {
+            goTo('monthlyOrders');
+            setTimeout(function () {
+                const btn = document.querySelector('[data-bs-target="#tabPartReq"]');
+                if (btn && typeof bootstrap !== 'undefined') new bootstrap.Tab(btn).show();
+                const f = document.getElementById('partReqFilter'); if (f) f.value = 'new';
+                loadPartRequests();
+            }, 150);
+        }
         function refreshPendingApprovalBadge() {
+            _refreshPartReqNavBadge();
             if (typeof google === 'undefined' || !google.script || !google.script.run) return;
             if (!currentUserProfile || currentUserProfile.role !== 'admin') return;
             google.script.run
