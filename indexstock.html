@@ -320,11 +320,6 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:9999;
 }
         /* ===== โหมดสว่าง (Dark Mode ปิด) — กลับสีทั้งหน้า แล้วกลับสีรูป/QR คืนให้ถูกต้อง ===== */
         html.lt{filter:invert(1) hue-rotate(180deg) saturate(.72) contrast(.93);color-scheme:light;background:#fff}
-        /* ธีมขาว-เขียวอ่อน (โหมดสว่าง): ค่าสีด้านล่างคือสี "ก่อนกลับสี" → เขียวเข้ม = เขียวอ่อนหลังกลับ */
-        html.lt{--primary-color:#0e7a3e!important;--primary-hover:#0a6232!important;--accent-color:#1fa35c!important;
-          --light-bg:#07170e;--card-bg:#0f2a1a;--border-color:rgba(255,255,255,0.09);--border-light:rgba(255,255,255,0.06);
-          --glass-bg:rgba(15,42,26,0.75);--text-main:#d7e6dc;--text-muted:#7f9a89}
-        html.lt::before{content:"";position:fixed;inset:0;z-index:2147483000;pointer-events:none;background:#08301a;mix-blend-mode:screen;opacity:.4}
         .nav-theme-btn{display:inline-flex;align-items:center;justify-content:center;min-width:38px}
         .nav-theme-btn .ti-moon{display:none}
         html.lt .nav-theme-btn .ti-sun{display:none}
