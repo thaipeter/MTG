@@ -4822,6 +4822,35 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                                          <button class="btn btn-warning fw-bold w-100 mt-2" onclick="submitAIProviderSettings()"><i class="fas fa-save me-1"></i> บันทึกผู้ให้บริการ AI</button>
                                      </div>
                                  </div>
+                                 <!-- API อ่านข้อมูลคลัง สำหรับโปรแกรมอื่น (stock-api) -->
+                                 <div class="settings-section">
+                                     <h6 class="settings-section-title"><i class="fas fa-plug me-2"></i>API ให้โปรแกรมอื่นดึงข้อมูลคลัง</h6>
+                                     <div class="settings-box">
+                                         <div style="font-size:.8rem;color:rgba(255,255,255,.5)" class="mb-3">อ่านอย่างเดียว (แก้ไข/ลบข้อมูลไม่ได้) ต้องส่ง API Key ใน header ชื่อ <code>x-api-key</code> ทุกครั้ง · ไม่ส่งราคาออกไป · ขอ/ปิดคีย์ได้ที่ผู้ดูแลระบบ</div>
+                                         <label class="form-label fw-bold small">ที่อยู่ API (URL)</label>
+                                         <div class="input-group mb-3">
+                                             <input type="text" class="form-control" id="stockApiUrl" readonly value="https://qgcovpqrrnbcxddpfphh.supabase.co/functions/v1/stock-api">
+                                             <button class="btn btn-warning fw-bold" type="button" onclick="stockApiCopy('stockApiUrl')"><i class="fas fa-copy"></i></button>
+                                         </div>
+                                         <label class="form-label fw-bold small">วาง API Key เพื่อสร้างคำสั่งตัวอย่าง (ไม่ถูกบันทึกไว้ที่ไหน)</label>
+                                         <input type="password" class="form-control mb-3" id="stockApiKey" placeholder="smk_..." autocomplete="off" oninput="stockApiBuild()">
+                                         <div class="table-responsive mb-3">
+                                             <table class="table table-sm align-middle mb-0" style="font-size:.82rem">
+                                                 <thead><tr><th>คำสั่ง</th><th>ใช้ทำอะไร</th></tr></thead>
+                                                 <tbody>
+                                                     <tr><td><code>?action=items</code></td><td>รายการทั้งหมด (ค้นหา <code>q=</code>, หมวด <code>category=</code>, ชนิด <code>type=item|tool</code>, <code>limit</code> ไม่เกิน 500)</td></tr>
+                                                     <tr><td><code>?action=item&amp;code=BL-150</code></td><td>รายการเดียวตามรหัส</td></tr>
+                                                     <tr><td><code>?action=low</code></td><td>รายการที่สต็อกถึงขั้นต่ำ</td></tr>
+                                                     <tr><td><code>?action=categories</code></td><td>หมวดหมู่และจำนวนรายการ</td></tr>
+                                                     <tr><td><code>?action=movements&amp;since=2026-12-01</code></td><td>ประวัติเบิก/รับเข้า (กรองด้วย <code>code=</code> ได้)</td></tr>
+                                                 </tbody>
+                                             </table>
+                                         </div>
+                                         <label class="form-label fw-bold small">ตัวอย่างคำสั่ง (PowerShell)</label>
+                                         <textarea class="form-control mb-2" id="stockApiEx" rows="3" readonly style="font-family:monospace;font-size:.78rem"></textarea>
+                                         <button class="btn btn-outline-warning btn-sm fw-bold" type="button" onclick="stockApiCopy('stockApiEx')"><i class="fas fa-copy me-1"></i> คัดลอกคำสั่ง</button>
+                                     </div>
+                                 </div>
                                   <div class="settings-box mt-3" style="border-top-color:#60a5fa; background:linear-gradient(145deg,rgba(96,165,250,.1) 0%,rgba(96,165,250,.02) 100%); border-color:rgba(96,165,250,.25);">
                                       <div class="d-flex align-items-center justify-content-between mb-3 pb-2" style="border-bottom:1px solid rgba(96,165,250,.15)">
                                           <div class="d-flex align-items-center gap-2">
@@ -7085,6 +7114,20 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
             }
         }
 
+
+        // ===== API อ่านข้อมูลคลัง (stock-api) : สร้างคำสั่งตัวอย่างในหน้าตั้งค่า =====
+        function stockApiBuild() {
+            const k = (document.getElementById('stockApiKey').value || '').trim() || 'ใส่_API_KEY_ตรงนี้';
+            const u = document.getElementById('stockApiUrl').value;
+            document.getElementById('stockApiEx').value = 'Invoke-RestMethod -Uri "' + u + '?action=low" -Headers @{"x-api-key"="' + k + '"}';
+        }
+        function stockApiCopy(id) {
+            const el = document.getElementById(id); if (!el) return;
+            const done = () => { try { Swal.fire({ toast: true, position: 'top', icon: 'success', title: 'คัดลอกแล้ว', showConfirmButton: false, timer: 1200 }); } catch (e) {} };
+            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(el.value).then(done, () => { el.select(); document.execCommand('copy'); done(); });
+            else { el.select(); document.execCommand('copy'); done(); }
+        }
+        document.addEventListener('DOMContentLoaded', stockApiBuild);
         // โหมดสว่าง/มืด: ค่าที่ผู้ใช้กดสลับเองในเครื่องนี้ (uiTheme) มาก่อน ถ้าไม่เคยกดให้ใช้ค่าเริ่มต้นของระบบ (ตั้งค่า → Dark Mode)
         function _wantDark(sysDarkMode) {
             let u = null; try { u = localStorage.getItem('uiTheme'); } catch (e) {}
