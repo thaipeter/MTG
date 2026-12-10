@@ -4826,29 +4826,34 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                                  <div class="settings-section">
                                      <h6 class="settings-section-title"><i class="fas fa-plug me-2"></i>API ให้โปรแกรมอื่นดึงข้อมูลคลัง</h6>
                                      <div class="settings-box">
-                                         <div style="font-size:.8rem;color:rgba(255,255,255,.5)" class="mb-3">อ่านอย่างเดียว (แก้ไข/ลบข้อมูลไม่ได้) ต้องส่ง API Key ใน header ชื่อ <code>x-api-key</code> ทุกครั้ง · ไม่ส่งราคาออกไป · ขอ/ปิดคีย์ได้ที่ผู้ดูแลระบบ</div>
-                                         <label class="form-label fw-bold small">ที่อยู่ API (URL)</label>
+                                         <div style="font-size:.85rem;color:rgba(255,255,255,.6)" class="mb-3">โปรแกรมอื่นอ่านข้อมูลคลังได้อย่างเดียว (แก้ไข/ลบไม่ได้ และไม่เห็นราคา) โดยต้องมี "คีย์" ทุกครั้ง</div>
+
+                                         <div class="fw-bold small mb-1">1) ที่อยู่ API</div>
                                          <div class="input-group mb-3">
                                              <input type="text" class="form-control" id="stockApiUrl" readonly value="https://qgcovpqrrnbcxddpfphh.supabase.co/functions/v1/stock-api">
-                                             <button class="btn btn-warning fw-bold" type="button" onclick="stockApiCopy('stockApiUrl')"><i class="fas fa-copy"></i></button>
+                                             <button class="btn btn-warning fw-bold" type="button" onclick="stockApiCopy('stockApiUrl')" title="คัดลอก"><i class="fas fa-copy"></i></button>
                                          </div>
-                                         <label class="form-label fw-bold small">วาง API Key เพื่อสร้างคำสั่งตัวอย่าง (ไม่ถูกบันทึกไว้ที่ไหน)</label>
-                                         <input type="password" class="form-control mb-3" id="stockApiKey" placeholder="smk_..." autocomplete="off" oninput="stockApiBuild()">
-                                         <div class="table-responsive mb-3">
-                                             <table class="table table-sm align-middle mb-0" style="font-size:.82rem">
-                                                 <thead><tr><th>คำสั่ง</th><th>ใช้ทำอะไร</th></tr></thead>
-                                                 <tbody>
-                                                     <tr><td><code>?action=items</code></td><td>รายการทั้งหมด (ค้นหา <code>q=</code>, หมวด <code>category=</code>, ชนิด <code>type=item|tool</code>, <code>limit</code> ไม่เกิน 500)</td></tr>
-                                                     <tr><td><code>?action=item&amp;code=BL-150</code></td><td>รายการเดียวตามรหัส</td></tr>
-                                                     <tr><td><code>?action=low</code></td><td>รายการที่สต็อกถึงขั้นต่ำ</td></tr>
-                                                     <tr><td><code>?action=categories</code></td><td>หมวดหมู่และจำนวนรายการ</td></tr>
-                                                     <tr><td><code>?action=movements&amp;since=2026-12-01</code></td><td>ประวัติเบิก/รับเข้า (กรองด้วย <code>code=</code> ได้)</td></tr>
-                                                 </tbody>
-                                             </table>
+
+                                         <div class="d-flex align-items-center justify-content-between mb-1">
+                                             <div class="fw-bold small">2) คีย์ (ถ้าคีย์หลุด ให้ปิดคีย์นั้นแล้วสร้างใหม่)</div>
+                                             <button class="btn btn-warning btn-sm fw-bold" type="button" onclick="stockApiCreateKey()"><i class="fas fa-plus me-1"></i> สร้างคีย์ใหม่</button>
                                          </div>
-                                         <label class="form-label fw-bold small">ตัวอย่างคำสั่ง (PowerShell)</label>
-                                         <textarea class="form-control mb-2" id="stockApiEx" rows="3" readonly style="font-family:monospace;font-size:.78rem"></textarea>
-                                         <button class="btn btn-outline-warning btn-sm fw-bold" type="button" onclick="stockApiCopy('stockApiEx')"><i class="fas fa-copy me-1"></i> คัดลอกคำสั่ง</button>
+                                         <div id="stockApiKeyList" class="mb-3" style="font-size:.85rem"><div class="text-muted small py-2">กำลังโหลด...</div></div>
+
+                                         <details>
+                                             <summary class="fw-bold small mb-2" style="cursor:pointer">3) วิธีเรียกใช้ / คำสั่งทั้งหมด</summary>
+                                             <div style="font-size:.82rem" class="mt-2">
+                                                 <div class="mb-2">ต่อท้ายที่อยู่ API ด้วยคำสั่งเหล่านี้ และส่งคีย์ใน header ชื่อ <b>x-api-key</b></div>
+                                                 <div>• <b>?action=items</b> — รายการทั้งหมด (ค้นหา <b>q=</b>, หมวด <b>category=</b>)</div>
+                                                 <div>• <b>?action=item&amp;code=BL-150</b> — รายการเดียวตามรหัส</div>
+                                                 <div>• <b>?action=low</b> — รายการที่สต็อกถึงขั้นต่ำ</div>
+                                                 <div>• <b>?action=categories</b> — หมวดหมู่และจำนวน</div>
+                                                 <div class="mb-3">• <b>?action=movements&amp;since=2026-12-01</b> — ประวัติเบิก/รับเข้า</div>
+                                                 <div class="fw-bold small mb-1">ตัวอย่างคำสั่ง PowerShell <span class="text-muted fw-normal">(สร้างคีย์ใหม่แล้วคีย์จะใส่ให้เอง)</span></div>
+                                                 <textarea class="form-control mb-2" id="stockApiEx" rows="3" readonly style="font-family:monospace;font-size:.78rem"></textarea>
+                                                 <button class="btn btn-outline-warning btn-sm fw-bold" type="button" onclick="stockApiCopy('stockApiEx')"><i class="fas fa-copy me-1"></i> คัดลอกคำสั่ง</button>
+                                             </div>
+                                         </details>
                                      </div>
                                  </div>
                                   <div class="settings-box mt-3" style="border-top-color:#60a5fa; background:linear-gradient(145deg,rgba(96,165,250,.1) 0%,rgba(96,165,250,.02) 100%); border-color:rgba(96,165,250,.25);">
@@ -5626,7 +5631,8 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
         // ใส่ URL เดียวกับที่ใช้ในหน้า QR (qrstock.html) เพราะเป็น backend เดียวกัน
         const GAS_URL = "https://qgcovpqrrnbcxddpfphh.supabase.co/functions/v1/api";
         const _PART_REQ_FNS = ['webSubmitPartRequest', 'webGetMyPartRequests', 'webListPartRequests', 'webUpdatePartRequest'];
-        function _gasUrlFor(fn, base) { return _PART_REQ_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/part-request') : base; }
+        const _STOCK_API_FNS = ['webApiKeyList', 'webApiKeyCreate', 'webApiKeyRevoke'];
+        function _gasUrlFor(fn, base) { return _PART_REQ_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/part-request') : (_STOCK_API_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/stock-api') : base); }
 
         const isGAS = (typeof google !== 'undefined' && google.script && google.script.run && typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:');
         window.isGAS = isGAS;
@@ -5732,7 +5738,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                     'webGetDriveStorageInfo', 'webGetSystemHealth', 'webGetAuditLogs', 'webGetAuditArchive',
                     'webGetBackupData', 'webGetBackupSheetList', 'webGetBackupSheetData',
                     'webGetQRPending', 'webCheckRegStatus', 'webVerifyUserPin', 'webVerifyDashboardPassword',
-                    'webLoginCheck', 'webQrLoginCheck'
+                    'webLoginCheck', 'webQrLoginCheck', 'webApiKeyList'
                 ];
                 const isReadOnly = READ_ONLY_FNS.indexOf(fn) !== -1;
                 const requestId = isReadOnly ? '' : (_requestId || (Date.now().toString(36) + '_' + Math.random().toString(36).slice(2)));
@@ -6465,6 +6471,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                     if(sectionId === 'monthlyOrders' && typeof loadPartRequests === 'function') loadPartRequests(true);
                     if(sectionId === 'settings') {
                         setTimeout(function(){ if(typeof syncMasterDataTags === 'function') syncMasterDataTags(); }, 50);
+                        if(typeof stockApiLoadKeys === 'function') stockApiLoadKeys();
                     }
                     if(sectionId === 'notes' && typeof loadNotes === 'function') loadNotes();
                     if(sectionId === 'takenMarks' && typeof loadTakenMarks === 'function') loadTakenMarks();
@@ -7115,17 +7122,42 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
         }
 
 
-        // ===== API อ่านข้อมูลคลัง (stock-api) : สร้างคำสั่งตัวอย่างในหน้าตั้งค่า =====
+        // ===== API อ่านข้อมูลคลัง (stock-api) : จัดการคีย์ในหน้าตั้งค่า =====
+        let _stockApiNewKey = '';
         function stockApiBuild() {
-            const k = (document.getElementById('stockApiKey').value || '').trim() || 'ใส่_API_KEY_ตรงนี้';
-            const u = document.getElementById('stockApiUrl').value;
-            document.getElementById('stockApiEx').value = 'Invoke-RestMethod -Uri "' + u + '?action=low" -Headers @{"x-api-key"="' + k + '"}';
+            const el = document.getElementById('stockApiEx'); if (!el) return;
+            el.value = 'Invoke-RestMethod -Uri "' + document.getElementById('stockApiUrl').value + '?action=low" -Headers @{"x-api-key"="' + (_stockApiNewKey || 'ใส่_API_KEY_ตรงนี้') + '"}';
         }
-        function stockApiCopy(id) {
-            const el = document.getElementById(id); if (!el) return;
-            const done = () => { try { Swal.fire({ toast: true, position: 'top', icon: 'success', title: 'คัดลอกแล้ว', showConfirmButton: false, timer: 1200 }); } catch (e) {} };
-            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(el.value).then(done, () => { el.select(); document.execCommand('copy'); done(); });
-            else { el.select(); document.execCommand('copy'); done(); }
+        function stockApiCopyText(t) {
+            const done = () => { try { Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: 'คัดลอกแล้ว', showConfirmButton: false, timer: 1500 }); } catch (e) {} };
+            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, done); else done();
+        }
+        function stockApiCopy(id) { const el = document.getElementById(id); if (el) stockApiCopyText(el.value); }
+        function stockApiLoadKeys() {
+            const box = document.getElementById('stockApiKeyList'); if (!box) return;
+            callGAS('webApiKeyList', [], res => {
+                const ks = (res && res.keys) || [];
+                if (!ks.length) { box.innerHTML = '<div class="text-muted small py-2">ยังไม่มีคีย์ — กด "สร้างคีย์ใหม่"</div>'; return; }
+                const fmt = d => d ? new Date(d).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }) : 'ยังไม่เคยใช้';
+                box.innerHTML = ks.map(k => '<div class="d-flex align-items-center justify-content-between gap-2 py-2" style="border-bottom:1px solid rgba(255,255,255,.08)">'
+                    + '<div><div class="fw-bold">' + String(k.name).replace(/</g, '&lt;') + ' <span class="badge ' + (k.active ? 'bg-success' : 'bg-secondary') + '">' + (k.active ? 'ใช้งานอยู่' : 'ปิดแล้ว') + '</span></div>'
+                    + '<div class="text-muted" style="font-size:.75rem">สร้าง ' + fmt(k.created_at) + ' · ใช้ล่าสุด ' + fmt(k.last_used_at) + '</div></div>'
+                    + '<button class="btn btn-sm ' + (k.active ? 'btn-outline-danger' : 'btn-outline-success') + '" onclick="stockApiToggleKey(' + k.id + ',' + (k.active ? 'false' : 'true') + ')">' + (k.active ? 'ปิดคีย์' : 'เปิดอีกครั้ง') + '</button></div>').join('');
+            }, err => { box.innerHTML = '<div class="text-danger small py-2">โหลดรายการคีย์ไม่สำเร็จ</div>'; });
+        }
+        function stockApiCreateKey() {
+            Swal.fire({ title: 'สร้างคีย์ใหม่', input: 'text', inputLabel: 'ตั้งชื่อให้จำง่าย เช่น ชื่อโปรแกรมที่จะใช้', inputValue: '', showCancelButton: true, confirmButtonText: 'สร้างคีย์', cancelButtonText: 'ยกเลิก' }).then(r => {
+                if (!r.isConfirmed) return;
+                callGAS('webApiKeyCreate', [{ name: r.value || '' }], res => {
+                    _stockApiNewKey = res.key; stockApiBuild(); stockApiLoadKeys();
+                    Swal.fire({ icon: 'success', title: 'สร้างคีย์แล้ว', html: '<div class="small mb-2">คัดลอกเก็บไว้ตอนนี้เลย <b>ระบบจะไม่แสดงคีย์นี้อีก</b></div><input class="form-control text-center" readonly value="' + res.key + '" onclick="this.select()">', confirmButtonText: 'คัดลอกคีย์', showCancelButton: true, cancelButtonText: 'ปิด' }).then(x => { if (x.isConfirmed) stockApiCopyText(res.key); });
+                }, err => Swal.fire('สร้างคีย์ไม่สำเร็จ', String(err || ''), 'error'));
+            });
+        }
+        function stockApiToggleKey(id, active) {
+            const go = () => callGAS('webApiKeyRevoke', [{ id: id, active: active }], () => stockApiLoadKeys(), err => Swal.fire('ไม่สำเร็จ', String(err || ''), 'error'));
+            if (active) return go();
+            Swal.fire({ icon: 'warning', title: 'ปิดคีย์นี้?', text: 'โปรแกรมที่ใช้คีย์นี้จะดึงข้อมูลไม่ได้ทันที', showCancelButton: true, confirmButtonText: 'ปิดคีย์', cancelButtonText: 'ยกเลิก' }).then(r => { if (r.isConfirmed) go(); });
         }
         document.addEventListener('DOMContentLoaded', stockApiBuild);
         // โหมดสว่าง/มืด: ค่าที่ผู้ใช้กดสลับเองในเครื่องนี้ (uiTheme) มาก่อน ถ้าไม่เคยกดให้ใช้ค่าเริ่มต้นของระบบ (ตั้งค่า → Dark Mode)
