@@ -1075,8 +1075,9 @@ body{display:flex;flex-direction:column}
     <div class="ni-section-title"><i class="fas fa-plus-circle"></i> ขึ้นทะเบียนรายการใหม่</div>
     <button class="ni-upload-btn" onclick="tvOpen()" style="width:100%;margin-bottom:14px;background:rgba(167,139,250,.15);border-color:#a78bfa;color:#c4b5fd"><i class="fas fa-camera"></i> ถ่ายรูปให้ AI ช่วยร่างรายการเครื่องมือ</button>
     <button class="ni-upload-btn" onclick="ckOpen()" style="width:100%;margin-bottom:14px;background:rgba(52,211,153,.12);border-color:#34d399;color:#6ee7b7"><i class="fas fa-clipboard-check"></i> ตรวจเครื่องมือด้วยรูป (เทียบกับในระบบ)</button>
-    <button class="ni-upload-btn" onclick="lbOpen()" style="width:100%;margin-bottom:6px;background:rgba(251,191,36,.12);border-color:#fbbf24;color:#fcd34d"><i class="fas fa-tag"></i> ถ่ายป้ายให้ AI อ่านรหัส + ชื่อ</button>
-    <div style="font-size:11px;color:var(--text2);margin:0 2px 14px">ถ่ายป้ายที่ติดซอง/กล่อง ระบบจะเติมรหัสบนป้าย ชื่อ Part No. จำนวน และหน่วยลงฟอร์มให้ แล้วคุณตรวจก่อนกดบันทึก</div>
+    <button class="ni-upload-btn" onclick="lsOpen()" style="width:100%;margin-bottom:6px;background:rgba(251,191,36,.12);border-color:#fbbf24;color:#fcd34d"><i class="fas fa-expand"></i> สแกนป้ายด้วยกล้อง (อ่านอัตโนมัติ)</button>
+    <div style="font-size:11px;color:var(--text2);margin:0 2px 6px">เล็งป้ายให้อยู่ในกรอบ ระบบอ่านรหัส ชื่อ Part No. และจำนวน แล้วเติมลงช่องให้เอง · ใช้ได้โดยไม่ต้องใช้ AI</div>
+    <button class="ni-upload-btn" onclick="lbOpen()" style="width:100%;margin-bottom:14px;font-weight:500"><i class="fas fa-image"></i> หรือถ่ายรูปให้ AI อ่านแทน</button>
     <input type="file" id="lbFile" accept="image/*" capture="environment" style="display:none" onchange="lbPick(this)">
 
     <!-- ประเภท + หมวดหมู่ -->
@@ -1218,6 +1219,18 @@ body{display:flex;flex-direction:column}
   <div class="receive-cart-bar active" id="prSubmitBar" style="background:linear-gradient(135deg,#0284c7,#075985)">
     <div class="receive-total" style="color:#fff"><i class="fas fa-paper-plane me-1"></i> ส่งให้แอดมิน</div>
     <button class="cart-btn" id="prSubmitBtn" onclick="prSubmit()" style="background:#fff;color:#0369a1;font-weight:700"><i class="fas fa-paper-plane"></i> ส่งคำขอ</button>
+  </div>
+</div>
+
+<!-- ── สแกนป้ายด้วยกล้อง อ่านตัวอักษรในเครื่อง (Tesseract) เติมฟอร์มอัตโนมัติ ── -->
+<div id="lsOverlay" style="display:none;position:fixed;inset:0;z-index:950;background:#000;flex-direction:column">
+  <video id="lsVideo" playsinline muted autoplay style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"></video>
+  <div id="lsFrame" style="position:absolute;border:3px solid #fbbf24;border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.55)"></div>
+  <button onclick="lsClose()" style="position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;width:42px;height:42px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font-size:18px"><i class="fas fa-times"></i></button>
+  <div id="lsStatus" style="position:absolute;top:max(14px,env(safe-area-inset-top));left:64px;right:12px;color:#fff;font-size:13px;line-height:1.5;text-shadow:0 1px 3px #000"></div>
+  <div style="position:absolute;left:0;right:0;bottom:0;padding:14px 14px max(16px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.85))">
+    <div id="lsLive" style="color:#fde68a;font-size:13px;min-height:54px;line-height:1.6;margin-bottom:10px"></div>
+    <button id="lsUseBtn" onclick="lsUseNow()" disabled style="width:100%;padding:12px;border:0;border-radius:12px;background:#fbbf24;color:#111;font-weight:800;opacity:.5">ใช้ค่าที่อ่านได้</button>
   </div>
 </div>
 
@@ -4011,6 +4024,104 @@ function submitNewItem() {
 }
 
 
+
+/* ══ สแกนป้ายด้วยกล้อง: เปิดกล้อง → ตัดเฉพาะกรอบ → อ่านตัวอักษรในเครื่อง (Tesseract.js, ไม่ใช้ AI/อินเทอร์เน็ตส่งรูป) → เติมฟอร์ม ══ */
+const LS_TESS_SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+const LS_LANG_PATH = 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng/4.0.0_best_int';
+let lsStream = null, lsWorker = null, lsRunning = false, lsBusy = false, lsLast = null, lsHits = 0, lsTimer = null, lsLatest = null;
+
+function lsLoadTess() {
+  if (window.Tesseract) return Promise.resolve();
+  return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = LS_TESS_SRC; sc.onload = res; sc.onerror = () => rej(new Error('โหลดตัวอ่านตัวอักษรไม่ได้ (ตรวจอินเทอร์เน็ต)')); document.head.appendChild(sc); });
+}
+function lsLayout() {
+  const o = document.getElementById('lsOverlay'), f = document.getElementById('lsFrame');
+  const cw = o.clientWidth, ch = o.clientHeight, w = Math.round(cw * 0.92), h = Math.round(w * 0.5);
+  f.style.width = w + 'px'; f.style.height = h + 'px'; f.style.left = Math.round((cw - w) / 2) + 'px'; f.style.top = Math.round(Math.max(70, (ch - h) / 2 - 40)) + 'px';
+}
+// อ่านบรรทัดข้อความของป้าย → { code, name, partNo, extraNo, qty }
+function lsParse(text) {
+  const lines = String(text || '').split(/\n/).map(x => x.replace(/[|_~`]/g, ' ').replace(/\s+/g, ' ').trim()).filter(x => x.length >= 2);
+  let code = '', name = '', partNo = '', extraNo = '', qty = 0, codeLine = -1, nameLine = -1;
+  lines.forEach((ln, i) => { if (!code) { const m = ln.toUpperCase().match(/\b([A-Z]{1,4}-\d{1,3}(?:-\d{1,5})+)\b/); if (m) { code = m[1]; codeLine = i; } } });
+  lines.forEach((ln, i) => {
+    if (nameLine >= 0 || i === codeLine) return;
+    const m = ln.match(/^([A-Za-z][A-Za-z0-9 ._\/-]{2,}?)\s*\(([A-Za-z0-9][A-Za-z0-9 ._\/-]{2,})\)\s*(\d{6,})?/);
+    if (m) { name = m[1].trim(); partNo = m[2].replace(/\s+/g, ''); extraNo = m[3] || ''; nameLine = i; }
+  });
+  if (nameLine < 0) { const c = lines.map((ln, i) => ({ ln, i })).filter(o => o.i !== codeLine && /[A-Za-z]{3,}/.test(o.ln)).sort((a, b) => b.ln.length - a.ln.length)[0]; if (c) { name = c.ln.replace(/\(.*$/, '').trim(); nameLine = c.i; } }
+  if (nameLine >= 0) { const rest = lines.slice(nameLine + 1).join(' '); const nums = rest.match(/\b\d{1,5}\b/g); if (nums) qty = parseInt(nums[nums.length - 1], 10) || 0; }
+  return { code, name, partNo, extraNo, qty };
+}
+async function lsOpen() {
+  if (me.role !== 'admin') { showToast('เฉพาะแอดมิน', 'error'); return; }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { Swal.fire({ icon: 'error', title: 'เปิดกล้องไม่ได้', text: 'เบราว์เซอร์นี้ไม่รองรับกล้อง ใช้ปุ่ม "ถ่ายรูปให้ AI อ่านแทน"', background: '#1e1e1e', color: '#fff' }); return; }
+  const o = document.getElementById('lsOverlay'); o.style.display = 'flex'; lsLayout();
+  const st = document.getElementById('lsStatus'), live = document.getElementById('lsLive');
+  live.textContent = ''; lsLatest = null; lsLast = null; lsHits = 0; lsSetUse(false);
+  st.textContent = 'กำลังเปิดกล้อง...';
+  try {
+    lsStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+    const v = document.getElementById('lsVideo'); v.srcObject = lsStream; await v.play();
+  } catch (e) { lsClose(true); Swal.fire({ icon: 'error', title: 'เปิดกล้องไม่ได้', text: 'กรุณากดอนุญาตให้ใช้กล้อง (Safari → ตั้งค่าเว็บไซต์) หรือใช้ปุ่มถ่ายรูปให้ AI อ่านแทน', background: '#1e1e1e', color: '#fff' }); return; }
+  try {
+    st.textContent = 'กำลังเตรียมตัวอ่านตัวอักษร (ครั้งแรกอาจใช้เวลาสักครู่)...';
+    await lsLoadTess();
+    if (!lsWorker) { lsWorker = await Tesseract.createWorker('eng', 1, { langPath: LS_LANG_PATH, gzip: true }); await lsWorker.setParameters({ tessedit_pageseg_mode: '6' }); }
+  } catch (e) { lsClose(true); Swal.fire({ icon: 'error', title: 'เตรียมตัวอ่านไม่สำเร็จ', text: String(e.message || e), background: '#1e1e1e', color: '#fff' }); return; }
+  st.textContent = 'เล็งป้ายให้อยู่ในกรอบสีเหลือง ถือนิ่ง ๆ';
+  lsRunning = true; lsLoop();
+}
+function lsCaptureFrame() {
+  const v = document.getElementById('lsVideo'), o = document.getElementById('lsOverlay'), f = document.getElementById('lsFrame');
+  const vw = v.videoWidth, vh = v.videoHeight; if (!vw || !vh) return null;
+  const cw = o.clientWidth, ch = o.clientHeight, sc = Math.max(cw / vw, ch / vh), ox = (vw * sc - cw) / 2, oy = (vh * sc - ch) / 2;
+  const sx = (f.offsetLeft + ox) / sc, sy = (f.offsetTop + oy) / sc, sw = f.offsetWidth / sc, sh = f.offsetHeight / sc;
+  const k = Math.min(1, 1100 / sw), c = document.createElement('canvas'); c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+  const x = c.getContext('2d'); x.filter = 'grayscale(1) contrast(1.35)'; x.drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  return c;
+}
+async function lsLoop() {
+  if (!lsRunning) return;
+  if (!lsBusy) {
+    lsBusy = true;
+    try {
+      const c = lsCaptureFrame();
+      if (c) {
+        const r = await lsWorker.recognize(c); if (!lsRunning) return;
+        const p = lsParse(r.data.text);
+        const ok = !!(p.code || (p.name && p.partNo));
+        const live = document.getElementById('lsLive');
+        if (ok) {
+          lsLatest = p; lsSetUse(true);
+          live.innerHTML = (p.code ? 'รหัส: <b>' + esc(p.code) + '</b><br>' : '') + (p.name ? 'ชื่อ: <b>' + esc(p.name) + '</b><br>' : '') + (p.partNo ? 'Part No.: <b>' + esc(p.partNo) + '</b>' : '') + (p.qty ? ' · จำนวน: <b>' + p.qty + '</b>' : '');
+          const key = [p.code, p.name, p.partNo].join('|');
+          if (key === lsLast) lsHits++; else { lsLast = key; lsHits = 1; }
+          if (p.code && lsHits >= 2) { lsUseNow(); return; }   // เจอรหัสบนป้ายตรงกัน 2 รอบติด → เติมให้เลย (ป้ายที่ไม่มีรหัสให้กดปุ่ม "ใช้ค่าที่อ่านได้")
+        } else { lsLast = null; lsHits = 0; live.textContent = 'ยังไม่เจอรหัสบนป้าย — ขยับให้ป้ายเต็มกรอบและไม่สะท้อนแสง'; }
+      }
+    } catch (e) { /* ข้ามรอบนี้ */ }
+    lsBusy = false;
+  }
+  lsTimer = setTimeout(lsLoop, 350);
+}
+function lsSetUse(on) { const b = document.getElementById('lsUseBtn'); if (b) { b.disabled = !on; b.style.opacity = on ? '1' : '.5'; } }
+function lsUseNow() {
+  const p = lsLatest; if (!p) return;
+  lsClose(true);
+  const all = (allData.items || []).concat(allData.tools || []);
+  const hit = p.code ? all.find(i => String(i.code).toUpperCase() === p.code) : null;
+  if (navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
+  lbApply({ code: p.code, name: p.name, partNo: p.partNo, extraNo: p.extraNo, qty: p.qty, unit: '', confidence: 'medium', exists: hit ? hit.name : '', note: p.qty ? 'ตรวจ "จำนวน" และ "หน่วย" อีกครั้ง (อ่านภาษาไทยบนป้ายไม่ได้)' : 'กรอกจำนวนและหน่วยเอง' });
+}
+function lsClose(silent) {
+  lsRunning = false; clearTimeout(lsTimer); lsBusy = false;
+  if (lsStream) { lsStream.getTracks().forEach(t => t.stop()); lsStream = null; }
+  const v = document.getElementById('lsVideo'); if (v) v.srcObject = null;
+  document.getElementById('lsOverlay').style.display = 'none';
+  if (lsWorker) { const w = lsWorker; lsWorker = null; w.terminate().catch(() => {}); }
+}
+window.addEventListener('resize', () => { if (document.getElementById('lsOverlay').style.display !== 'none') lsLayout(); });
 /* ══ ถ่ายป้ายให้ AI อ่านรหัส + ชื่อ แล้วเติมลงฟอร์มรายการใหม่ (แอดมิน) ══ */
 function lbOpen() {
   if (me.role !== 'admin') { showToast('เฉพาะแอดมิน', 'error'); return; }
@@ -4057,6 +4168,7 @@ function lbApply(it) {
   const notes = [];
   if (!it.code) notes.push('ป้ายนี้ไม่มีรหัส — กดปุ่ม Auto เพื่อสร้างรหัสให้');
   if (it.confidence === 'low') notes.push('AI ไม่มั่นใจบางตัวอักษร ตรวจรหัสและชื่อก่อนบันทึก');
+  if (it.note) notes.push(it.note);
   notes.push('เลือกหมวดหมู่ แล้วตรวจข้อมูลก่อนกดบันทึก');
   Swal.fire({ icon: it.confidence === 'low' ? 'warning' : 'success', title: 'เติมข้อมูลจากป้ายแล้ว', html: '<div style="text-align:left;font-size:14px;line-height:1.7"><b>' + esc(it.code || '-') + '</b> · ' + esc(it.name) + (it.partNo ? '<br>Part No.: ' + esc(it.partNo) : '') + (it.qty ? '<br>จำนวน: ' + it.qty + ' ' + esc(it.unit || '') : '') + '<br><span style="color:#fbbf24">' + notes.join('<br>') + '</span></div>', background: '#1e1e1e', color: '#fff' });
 }
