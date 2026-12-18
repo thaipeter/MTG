@@ -4070,19 +4070,18 @@ function lsLayout() {
   const cw = o.clientWidth, ch = o.clientHeight, w = Math.round(cw * 0.92), h = Math.round(w * 0.5);
   f.style.width = w + 'px'; f.style.height = h + 'px'; f.style.left = Math.round((cw - w) / 2) + 'px'; f.style.top = Math.round(Math.max(70, (ch - h) / 2 - 40)) + 'px';
 }
-// อ่านบรรทัดข้อความของป้าย → { code, name, partNo, extraNo, qty }
+// อ่านบรรทัดข้อความของป้าย (แม่แบบที่ล็อกไว้): บรรทัดรหัสใหญ่ = Part No. · บรรทัดถัดลงมา (ชื่อ + เลขยาว) = ชื่อรายการ · บรรทัดท้าย (ตัวเลขเล็ก) = จำนวน
 function lsParse(text) {
   const lines = String(text || '').split(/\n/).map(x => x.replace(/[|_~`]/g, ' ').replace(/\s+/g, ' ').trim()).filter(x => x.length >= 2);
-  let code = '', name = '', partNo = '', extraNo = '', qty = 0, codeLine = -1, nameLine = -1;
+  let code = '', codeLine = -1;
   lines.forEach((ln, i) => { if (!code) { const m = ln.toUpperCase().match(/\b([A-Z]{1,4}-\d{1,3}(?:-\d{1,5})+)\b/); if (m) { code = m[1]; codeLine = i; } } });
-  lines.forEach((ln, i) => {
-    if (nameLine >= 0 || i === codeLine) return;
-    const m = ln.match(/^([A-Za-z][A-Za-z0-9 ._\/-]{2,}?)\s*\(([A-Za-z0-9][A-Za-z0-9 ._\/-]{2,})\)\s*(\d{6,})?/);
-    if (m) { name = m[1].trim(); partNo = m[2].replace(/\s+/g, ''); extraNo = m[3] || ''; nameLine = i; }
-  });
-  if (nameLine < 0) { const c = lines.map((ln, i) => ({ ln, i })).filter(o => o.i !== codeLine && /[A-Za-z]{3,}/.test(o.ln)).sort((a, b) => b.ln.length - a.ln.length)[0]; if (c) { name = c.ln.replace(/\(.*$/, '').trim(); nameLine = c.i; } }
-  if (nameLine >= 0) { const rest = lines.slice(nameLine + 1).join(' '); const nums = rest.match(/\b\d{1,5}\b/g); if (nums) qty = parseInt(nums[nums.length - 1], 10) || 0; }
-  return { code, name, partNo, extraNo, qty };
+  const nameParts = []; let qty = 0, i = codeLine + 1;
+  for (; i < lines.length; i++) {
+    const ln = lines[i];
+    if (/[A-Za-z]{3,}/.test(ln) || /\d{5,}/.test(ln)) nameParts.push(ln.replace(/\s*\(\s*/g, ' (').replace(/\s*\)/g, ')'));   // ชื่อ/เลขยาว
+    else { const nums = ln.match(/\b\d{1,5}\b/g); if (nums) qty = parseInt(nums[nums.length - 1], 10) || 0; break; }   // บรรทัดจำนวน
+  }
+  return { code, name: nameParts.join(' ').trim(), partNo: '', extraNo: '', qty };
 }
 async function lsOpen() {
   if (me.role !== 'admin') { showToast('เฉพาะแอดมิน', 'error'); return; }
@@ -4121,12 +4120,12 @@ async function lsLoop() {
       if (c) {
         const r = await lsWorker.recognize(c); if (!lsRunning) return;
         const p = lsParse(r.data.text);
-        const ok = !!(p.code || (p.name && p.partNo));
+        const ok = !!p.code;
         const live = document.getElementById('lsLive');
         if (ok) {
           lsLatest = p; lsSetUse(true);
-          live.innerHTML = (p.code ? 'รหัส: <b>' + esc(p.code) + '</b><br>' : '') + (p.name ? 'ชื่อ: <b>' + esc(p.name) + '</b><br>' : '') + (p.partNo ? 'Part No.: <b>' + esc(p.partNo) + '</b>' : '') + (p.qty ? ' · จำนวน: <b>' + p.qty + '</b>' : '');
-          const key = [p.code, p.name, p.partNo].join('|');
+          live.innerHTML = 'Part No.: <b>' + esc(p.code) + '</b><br>' + (p.name ? 'ชื่อ: <b>' + esc(p.name) + '</b>' : '') + (p.qty ? ' · จำนวน: <b>' + p.qty + '</b>' : '');
+          const key = [p.code, p.name].join('|');
           if (key === lsLast) lsHits++; else { lsLast = key; lsHits = 1; }
           if (p.code && lsHits >= 2) { lsUseNow(); return; }   // เจอรหัสบนป้ายตรงกัน 2 รอบติด → เติมให้เลย (ป้ายที่ไม่มีรหัสให้กดปุ่ม "ใช้ค่าที่อ่านได้")
         } else { lsLast = null; lsHits = 0; live.textContent = 'ยังไม่เจอรหัสบนป้าย — ขยับให้ป้ายเต็มกรอบและไม่สะท้อนแสง'; }
@@ -4140,10 +4139,8 @@ function lsSetUse(on) { const b = document.getElementById('lsUseBtn'); if (b) { 
 function lsUseNow() {
   const p = lsLatest; if (!p) return;
   lsClose(true);
-  const all = (allData.items || []).concat(allData.tools || []);
-  const hit = p.code ? all.find(i => String(i.code).toUpperCase() === p.code) : null;
   if (navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
-  lbApply({ code: p.code, name: p.name, partNo: p.partNo, extraNo: p.extraNo, qty: p.qty, unit: '', confidence: 'medium', exists: hit ? hit.name : '', note: p.qty ? 'ตรวจ "จำนวน" และ "หน่วย" อีกครั้ง (อ่านภาษาไทยบนป้ายไม่ได้)' : 'กรอกจำนวนและหน่วยเอง' });
+  lbApply({ code: p.code, name: p.name, partNo: '', extraNo: '', qty: p.qty, unit: '', confidence: 'medium', note: p.qty ? 'ตรวจ "จำนวน" และ "หน่วย" อีกครั้ง (อ่านภาษาไทยบนป้ายไม่ได้)' : 'กรอกจำนวนและหน่วยเอง' });
 }
 function lsClose(silent) {
   lsRunning = false; clearTimeout(lsTimer); lsBusy = false;
@@ -4188,20 +4185,28 @@ function lbPick(input) {
 }
 function lbApply(it) {
   const set = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== '') { el.value = v; try { sessionStorage.setItem('form_' + id, v); } catch (e) {} } };
-  if (it.exists) { Swal.fire({ icon: 'warning', title: 'รหัส ' + it.code + ' มีในระบบแล้ว', text: 'คือ "' + it.exists + '" — ถ้าเป็นของเดิมให้ใช้หน้า "รับเข้า" แทน', background: '#1e1e1e', color: '#fff' }); return; }
-  if (it.code) { _niLabelCode = it.code; set('niCode', it.code); }
-  set('niName', it.name);
-  const typeEl = document.getElementById('niType');
-  if (it.partNo && typeEl && typeEl.value !== 'Tools') set('niPartNo', it.partNo);
+  const typeEl = document.getElementById('niType'), isTool = !!(typeEl && typeEl.value === 'Tools');
+  // แม่แบบป้าย: รหัสบนป้าย → ช่อง Part No. · ชื่อ (+ Part No. ในวงเล็บ + เลขยาว) → ชื่อรายการ · รหัสสินค้าให้ระบบสร้างตามหมวด
+  // (ถ้าเลือกประเภท "เครื่องมือ" ไม่มีช่อง Part No. จึงใช้รหัสบนป้ายเป็นรหัสสินค้าแทน)
+  const labelCode = String(it.code || '').trim();
+  let name = String(it.name || '').trim();
+  if (it.partNo && !/\(/.test(name)) name += ' (' + it.partNo + ')';
+  if (it.extraNo && name.indexOf(it.extraNo) < 0) name += ' ' + it.extraNo;
+  name = name.trim();
+  const all = (allData.items || []).concat(allData.tools || []);
+  const dup = all.find(i => (labelCode && String(i.partNo || '').toUpperCase() === labelCode.toUpperCase()) || (name && String(i.name || '').trim().toLowerCase() === name.toLowerCase()));
+  if (isTool) { if (labelCode) { _niLabelCode = labelCode; set('niCode', labelCode); } }
+  else { _niLabelCode = ''; if (labelCode) set('niPartNo', labelCode); const c = document.getElementById('niCat'); if (c && c.value.trim()) niUpdateCode(); else { const ce = document.getElementById('niCode'); if (ce) ce.value = ''; } }
+  set('niName', name);
   if (it.unit) set('niUnit', it.unit);
   if (it.qty) set('niQty', String(it.qty));
-  if (it.extraNo) { const r = document.getElementById('niRemark'); if (r && !r.value) { r.value = 'เลขบนป้าย ' + it.extraNo; try { sessionStorage.setItem('form_niRemark', r.value); } catch (e) {} } }
   const notes = [];
-  if (!it.code) notes.push('ป้ายนี้ไม่มีรหัส — กดปุ่ม Auto เพื่อสร้างรหัสให้');
+  if (dup) notes.push('⚠ มีรายการคล้ายกันในระบบแล้ว: ' + dup.name + ' (' + dup.code + ') — ตรวจก่อนบันทึก');
+  if (!labelCode) notes.push('ป้ายนี้ไม่มีรหัส — ตรวจชื่อและกรอก Part No. เอง');
   if (it.confidence === 'low') notes.push('AI ไม่มั่นใจบางตัวอักษร ตรวจรหัสและชื่อก่อนบันทึก');
   if (it.note) notes.push(it.note);
-  notes.push('เลือกหมวดหมู่ แล้วตรวจข้อมูลก่อนกดบันทึก');
-  Swal.fire({ icon: it.confidence === 'low' ? 'warning' : 'success', title: 'เติมข้อมูลจากป้ายแล้ว', html: '<div style="text-align:left;font-size:14px;line-height:1.7"><b>' + esc(it.code || '-') + '</b> · ' + esc(it.name) + (it.partNo ? '<br>Part No.: ' + esc(it.partNo) : '') + (it.qty ? '<br>จำนวน: ' + it.qty + ' ' + esc(it.unit || '') : '') + '<br><span style="color:#fbbf24">' + notes.join('<br>') + '</span></div>', background: '#1e1e1e', color: '#fff' });
+  notes.push('เลือกหมวดหมู่ (ระบบสร้างรหัสสินค้าให้) แล้วตรวจข้อมูลก่อนกดบันทึก');
+  Swal.fire({ icon: (dup || it.confidence === 'low') ? 'warning' : 'success', title: 'เติมข้อมูลจากป้ายแล้ว', html: '<div style="text-align:left;font-size:14px;line-height:1.7">' + (labelCode ? (isTool ? 'รหัส' : 'Part No.') + ': <b>' + esc(labelCode) + '</b><br>' : '') + 'ชื่อ: <b>' + esc(name) + '</b>' + (it.qty ? '<br>จำนวน: ' + it.qty + ' ' + esc(it.unit || '') : '') + '<br><span style="color:#fbbf24">' + notes.join('<br>') + '</span></div>', background: '#1e1e1e', color: '#fff' });
 }
 /* ══ ถ่ายรูปให้ AI ช่วยขึ้นทะเบียนเครื่องมือ (แอดมิน) ══ */
 let tvCanvas = null;   // รูปต้นฉบับที่ย่อแล้ว ใช้ครอปรูปแต่ละชิ้น
