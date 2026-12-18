@@ -1099,7 +1099,7 @@ body{display:flex;flex-direction:column}
     <div class="ni-row" style="align-items:flex-end">
       <div class="ni-field" style="flex:2">
         <div class="ni-label">รหัสสินค้า</div>
-        <input class="ni-input fw-bold" id="niCode" placeholder="AUTO" readonly>
+        <input class="ni-input fw-bold" id="niCode" placeholder="AUTO หรือพิมพ์/สแกนรหัสจากป้าย" autocapitalize="characters" autocomplete="off" oninput="_niLabelCode=this.value.trim().toUpperCase().replace(/\s+/g,'');if(!_niLabelCode){niUpdateCode()}">
       </div>
       <div style="flex:1">
         <button class="ni-upload-btn" onclick="niGenerateCode()" style="height:37px;border-radius:8px">
@@ -3941,7 +3941,7 @@ function niResetImage() {
 function submitNewItem() {
   const type     = document.getElementById('niType')?.value || 'Items';
   const cat      = document.getElementById('niCat')?.value?.trim();
-  const code     = document.getElementById('niCode')?.value?.trim();
+  const code     = (document.getElementById('niCode')?.value || '').trim().toUpperCase().replace(/\s+/g, '');
   const name     = document.getElementById('niName')?.value?.trim();
   const unit     = document.getElementById('niUnit')?.value?.trim();
   const min      = parseFloat(document.getElementById('niMin')?.value) || 0;
