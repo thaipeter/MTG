@@ -1091,7 +1091,7 @@ body{display:flex;flex-direction:column}
       </div>
       <div class="ni-field">
         <div class="ni-label">หมวดหมู่ <span style="color:var(--red)">*</span></div>
-        <input class="ni-input" id="niCat" list="niCatList" placeholder="เลือกหรือพิมพ์" oninput="niUpdateCode()" required>
+        <input class="ni-input" id="niCat" placeholder="แตะเพื่อเลือกหมวดหมู่" readonly onclick="niPickCat()" oninput="niUpdateCode()" required style="cursor:pointer">
         <datalist id="niCatList"></datalist>
       </div>
     </div>
@@ -4025,6 +4025,37 @@ function submitNewItem() {
 
 
 
+
+/* ── เลือกหมวดหมู่ของรายการใหม่: แตะแล้วเลือกจากรายการ (หรือสร้างหมวดใหม่) ── */
+function niCatList() {
+  const setCats = String((allData.settings || {}).categories || '').split(',').map(x => x.split(':')[0].trim()).filter(Boolean);
+  const used = [...(allData.items || []), ...(allData.tools || [])].map(i => String(i.category || '').trim()).filter(Boolean);
+  return [...new Set([...used, ...setCats])].sort((a, b) => a.localeCompare(b, 'th'));
+}
+function niSetCat(v) {
+  const el = document.getElementById('niCat'); if (!el) return;
+  el.value = v; try { sessionStorage.setItem('form_niCat', v); } catch (e) {}
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  Swal.close();
+}
+function niPickCat() {
+  const cur = document.getElementById('niCat')?.value?.trim() || '';
+  const cats = niCatList();
+  const chips = cats.map((c, i) => '<button type="button" class="ni-upload-btn" data-i="' + i + '" style="margin:4px;flex:0 0 auto;padding:10px 14px;font-size:14px;' + (c === cur ? 'border-color:#fbbf24;color:#fbbf24;background:rgba(251,191,36,.12)' : '') + '">' + esc(c) + '</button>').join('');
+  Swal.fire({
+    title: 'เลือกหมวดหมู่', background: '#1e1e1e', color: '#fff', showConfirmButton: false, showCancelButton: true, cancelButtonText: 'ปิด',
+    html: '<div style="display:flex;flex-wrap:wrap;justify-content:center;max-height:55vh;overflow-y:auto">' + (chips || '<div style="color:#999;padding:12px">ยังไม่มีหมวดหมู่</div>') + '</div>' +
+          '<button type="button" id="niCatNew" class="ni-upload-btn" style="width:100%;margin-top:10px;border-style:dashed"><i class="fas fa-plus"></i> สร้างหมวดหมู่ใหม่</button>',
+    didOpen: pop => {
+      pop.querySelectorAll('button[data-i]').forEach(b => b.addEventListener('click', () => niSetCat(cats[parseInt(b.dataset.i, 10)])));
+      pop.querySelector('#niCatNew').addEventListener('click', async () => {
+        const r = await Swal.fire({ title: 'ชื่อหมวดหมู่ใหม่', input: 'text', showCancelButton: true, confirmButtonText: 'ตกลง', cancelButtonText: 'ยกเลิก', background: '#1e1e1e', color: '#fff' });
+        const v = r.isConfirmed ? String(r.value || '').trim() : '';
+        if (v) niSetCat(v); else niPickCat();
+      });
+    }
+  });
+}
 /* ══ สแกนป้ายด้วยกล้อง: เปิดกล้อง → ตัดเฉพาะกรอบ → อ่านตัวอักษรในเครื่อง (Tesseract.js, ไม่ใช้ AI/อินเทอร์เน็ตส่งรูป) → เติมฟอร์ม ══ */
 const LS_TESS_SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
 const LS_LANG_PATH = 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng/4.0.0_best_int';
