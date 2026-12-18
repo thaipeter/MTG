@@ -1142,6 +1142,13 @@ body{display:flex;flex-direction:column}
       </div>
     </div>
 
+    <div class="ni-row">
+      <div class="ni-field">
+        <div class="ni-label">ราคา/หน่วย (บาท)</div>
+        <input class="ni-input text-center" id="niPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="ไม่ใส่ก็ได้">
+      </div>
+    </div>
+
     <!-- หมายเหตุ -->
     <div class="ni-field" style="margin-bottom:12px">
       <div class="ni-label">หมายเหตุ</div>
@@ -2469,7 +2476,7 @@ function _logoutNow() {
       sessionStorage.removeItem('withdrawCart');
       sessionStorage.removeItem('borrowCart');
       sessionStorage.removeItem('receiveCart');
-      ['niName','niUnit','niRemark','niLocation','niPartNo','niQty','niMin','niCode','niCat','niType'].forEach(id => {
+      ['niName','niUnit','niRemark','niLocation','niPartNo','niQty','niMin','niPrice','niCode','niCat','niType'].forEach(id => {
         sessionStorage.removeItem('form_' + id);
       });
     } catch(e) {}
@@ -3788,6 +3795,7 @@ function niInit() {
       if (el) el.value = sessionStorage.getItem('form_' + id) || '';
     });
     const niMin=document.getElementById('niMin'); if(niMin) niMin.value = sessionStorage.getItem('form_niMin') || '0';
+    const niPrice=document.getElementById('niPrice'); if(niPrice) niPrice.value = sessionStorage.getItem('form_niPrice') || '';
     const niQty=document.getElementById('niQty'); if(niQty) niQty.value = sessionStorage.getItem('form_niQty') || '0';
     const niCat=document.getElementById('niCat'); if(niCat) niCat.value = sessionStorage.getItem('form_niCat') || '';
     const niType=document.getElementById('niType'); if(niType) niType.value = sessionStorage.getItem('form_niType') || 'Items';
@@ -3959,6 +3967,8 @@ function submitNewItem() {
   const unit     = document.getElementById('niUnit')?.value?.trim();
   const min      = parseFloat(document.getElementById('niMin')?.value) || 0;
   const qty      = parseFloat(document.getElementById('niQty')?.value) || 0;
+  const _pv      = document.getElementById('niPrice')?.value;
+  const price    = (_pv===''||_pv==null||isNaN(parseFloat(_pv))) ? '' : Math.max(0,parseFloat(_pv));
   const location = document.getElementById('niLocation')?.value?.trim() || '';
   const remark   = document.getElementById('niRemark')?.value?.trim() || '';
   const partNo   = type === 'Items' ? (document.getElementById('niPartNo')?.value?.trim() || '') : '';
@@ -3982,7 +3992,7 @@ function submitNewItem() {
   const btn = document.getElementById('niSubmitBtn');
   if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> กำลังบันทึก...'; }
 
-  const payload = [{ type, category: cat, code, name, unit, min, qty, location, partNo, remark, user: me.name, userId: me.uid }];
+  const payload = [{ type, category: cat, code, name, unit, min, qty, price, location, partNo, remark, user: me.name, userId: me.uid }];
 
   callGAS('webAddNewItems', [payload], res => {
     if (!res || !res.success) {
@@ -3998,7 +4008,7 @@ function submitNewItem() {
         arr.push({ code:code, name:name, category:cat, location:location, partNo:partNo, unit:unit, min:min, stock:qty, remark:remark, imageUrl:tempUrl });
         showToast('เพิ่ม "' + name + '" สำเร็จ!', 'success');
         if (btn) { btn.disabled=false; btn.innerHTML='<i class="fas fa-save"></i> บันทึก'; }
-        ['niName','niUnit','niRemark','niLocation','niPartNo','niQty','niMin','niCode','niCat','niType'].forEach(id => {
+        ['niName','niUnit','niRemark','niLocation','niPartNo','niQty','niMin','niPrice','niCode','niCat','niType'].forEach(id => {
           sessionStorage.removeItem('form_' + id);
         });
         _niInitialized = false; // force reset form ครั้งถัดไป
@@ -4010,7 +4020,7 @@ function submitNewItem() {
       arr.push({ code, name, category: cat, location, partNo, unit, min, stock: qty, remark, imageUrl: '' });
       showToast(`เพิ่ม "${name}" สำเร็จ!`, 'success');
       if (btn) { btn.disabled=false; btn.innerHTML='<i class="fas fa-save"></i> บันทึก'; }
-      ['niName','niUnit','niRemark','niLocation','niPartNo','niQty','niMin','niCode','niCat','niType'].forEach(id => {
+      ['niName','niUnit','niRemark','niLocation','niPartNo','niQty','niMin','niPrice','niCode','niCat','niType'].forEach(id => {
         sessionStorage.removeItem('form_' + id);
       });
       _niInitialized = false; // force reset form ครั้งถัดไป
