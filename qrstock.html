@@ -1075,6 +1075,9 @@ body{display:flex;flex-direction:column}
     <div class="ni-section-title"><i class="fas fa-plus-circle"></i> ขึ้นทะเบียนรายการใหม่</div>
     <button class="ni-upload-btn" onclick="tvOpen()" style="width:100%;margin-bottom:14px;background:rgba(167,139,250,.15);border-color:#a78bfa;color:#c4b5fd"><i class="fas fa-camera"></i> ถ่ายรูปให้ AI ช่วยร่างรายการเครื่องมือ</button>
     <button class="ni-upload-btn" onclick="ckOpen()" style="width:100%;margin-bottom:14px;background:rgba(52,211,153,.12);border-color:#34d399;color:#6ee7b7"><i class="fas fa-clipboard-check"></i> ตรวจเครื่องมือด้วยรูป (เทียบกับในระบบ)</button>
+    <button class="ni-upload-btn" onclick="lbOpen()" style="width:100%;margin-bottom:6px;background:rgba(251,191,36,.12);border-color:#fbbf24;color:#fcd34d"><i class="fas fa-tag"></i> ถ่ายป้ายให้ AI อ่านรหัส + ชื่อ</button>
+    <div style="font-size:11px;color:var(--text2);margin:0 2px 14px">ถ่ายป้ายที่ติดซอง/กล่อง ระบบจะเติมรหัสบนป้าย ชื่อ Part No. จำนวน และหน่วยลงฟอร์มให้ แล้วคุณตรวจก่อนกดบันทึก</div>
+    <input type="file" id="lbFile" accept="image/*" capture="environment" style="display:none" onchange="lbPick(this)">
 
     <!-- ประเภท + หมวดหมู่ -->
     <div class="ni-row">
@@ -3766,7 +3769,7 @@ function niInit() {
   const niName = document.getElementById('niName');
   const isBlank = !niName || !niName.value.trim();
   if (isBlank || !_niInitialized) {
-    niImgBase64 = null; niImgMime = 'image/jpeg';
+    niImgBase64 = null; niImgMime = 'image/jpeg'; _niLabelCode = '';
     ['niName','niUnit','niRemark','niLocation','niPartNo'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.value = sessionStorage.getItem('form_' + id) || '';
@@ -3788,7 +3791,9 @@ function niInit() {
 
 function niUpdateCategory() { niUpdateCode(); const w = document.getElementById('niPartNoWrap'), t = document.getElementById('niType'); if (w && t) w.style.display = (t.value === 'Tools') ? 'none' : ''; }
 
+let _niLabelCode = '';   // รหัสที่อ่านจากป้าย — ถ้ามี จะไม่ให้ระบบสร้างรหัสอัตโนมัติทับ
 function niUpdateCode() {
+  if (_niLabelCode) return;
   const type = document.getElementById('niType')?.value || 'Items';
   const cat  = document.getElementById('niCat')?.value?.trim() || '';
   if (!cat) { const el=document.getElementById('niCode'); if(el) el.value=''; return; }
@@ -3870,13 +3875,14 @@ function _niCalcCodeLocal(type, cat) {
 
 function _niSyncCodeFromGAS(prefix, el) {
   callGAS('webGetNextCode', [{ prefix }], function(res) {
-    if (res && res.success && el) {
+    if (res && res.success && el && !_niLabelCode) {
       el.value = res.nextCode;
     }
   }, null);
 }
 
 function niGenerateCode() {
+  _niLabelCode = '';
   const cat = document.getElementById('niCat')?.value?.trim();
   if (!cat) { showToast('กรุณาเลือกหมวดหมู่ก่อน', 'error'); return; }
   niUpdateCode();
@@ -4004,6 +4010,56 @@ function submitNewItem() {
   });
 }
 
+
+/* ══ ถ่ายป้ายให้ AI อ่านรหัส + ชื่อ แล้วเติมลงฟอร์มรายการใหม่ (แอดมิน) ══ */
+function lbOpen() {
+  if (me.role !== 'admin') { showToast('เฉพาะแอดมิน', 'error'); return; }
+  document.getElementById('lbFile').click();
+}
+function lbPick(input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file) return;
+  Swal.fire({ title: 'AI กำลังอ่านป้าย...', text: 'ใช้เวลาราว 5–20 วินาที', allowOutsideClick: false, didOpen: () => Swal.showLoading(), background: '#1e1e1e', color: '#fff' });
+  const reader = new FileReader();
+  reader.onerror = () => Swal.fire({ icon: 'error', title: 'อ่านไฟล์รูปไม่ได้', background: '#1e1e1e', color: '#fff' });
+  reader.onload = e => {
+    const img = new Image();
+    img.onerror = () => Swal.fire({ icon: 'error', title: 'ไฟล์นี้ไม่ใช่รูปภาพ', background: '#1e1e1e', color: '#fff' });
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const b64 = c.toDataURL('image/jpeg', 0.85).split(',')[1];
+      callGAS('webReadLabelPhoto', [{ base64: b64, mimeType: 'image/jpeg' }], res => {
+        const list = (res && res.items) || [];
+        if (!list.length) { Swal.fire({ icon: 'warning', title: 'อ่านป้ายไม่ได้', text: 'ลองถ่ายใหม่ให้ใกล้ ชัด และไม่สะท้อนแสง', background: '#1e1e1e', color: '#fff' }); return; }
+        if (list.length === 1) { Swal.close(); lbApply(list[0]); return; }
+        Swal.fire({ title: 'พบ ' + list.length + ' ป้าย เลือกอันที่จะเติมลงฟอร์ม', background: '#1e1e1e', color: '#fff', showConfirmButton: false, showCancelButton: true, cancelButtonText: 'ยกเลิก',
+          html: list.map((it, i) => '<button class="ni-upload-btn" style="width:100%;margin:6px 0;text-align:left;justify-content:flex-start" onclick="lbApply(window._lbList[' + i + ']);Swal.close()"><b>' + esc(it.code || '(ไม่มีรหัส)') + '</b>&nbsp;' + esc(it.name) + '</button>').join('') });
+        window._lbList = list;
+      }, err => Swal.fire({ icon: 'error', title: 'อ่านป้ายไม่สำเร็จ', text: String(err || ''), background: '#1e1e1e', color: '#fff' }));
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+function lbApply(it) {
+  const set = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== '') { el.value = v; try { sessionStorage.setItem('form_' + id, v); } catch (e) {} } };
+  if (it.exists) { Swal.fire({ icon: 'warning', title: 'รหัส ' + it.code + ' มีในระบบแล้ว', text: 'คือ "' + it.exists + '" — ถ้าเป็นของเดิมให้ใช้หน้า "รับเข้า" แทน', background: '#1e1e1e', color: '#fff' }); return; }
+  if (it.code) { _niLabelCode = it.code; set('niCode', it.code); }
+  set('niName', it.name);
+  const typeEl = document.getElementById('niType');
+  if (it.partNo && typeEl && typeEl.value !== 'Tools') set('niPartNo', it.partNo);
+  if (it.unit) set('niUnit', it.unit);
+  if (it.qty) set('niQty', String(it.qty));
+  if (it.extraNo) { const r = document.getElementById('niRemark'); if (r && !r.value) { r.value = 'เลขบนป้าย ' + it.extraNo; try { sessionStorage.setItem('form_niRemark', r.value); } catch (e) {} } }
+  const notes = [];
+  if (!it.code) notes.push('ป้ายนี้ไม่มีรหัส — กดปุ่ม Auto เพื่อสร้างรหัสให้');
+  if (it.confidence === 'low') notes.push('AI ไม่มั่นใจบางตัวอักษร ตรวจรหัสและชื่อก่อนบันทึก');
+  notes.push('เลือกหมวดหมู่ แล้วตรวจข้อมูลก่อนกดบันทึก');
+  Swal.fire({ icon: it.confidence === 'low' ? 'warning' : 'success', title: 'เติมข้อมูลจากป้ายแล้ว', html: '<div style="text-align:left;font-size:14px;line-height:1.7"><b>' + esc(it.code || '-') + '</b> · ' + esc(it.name) + (it.partNo ? '<br>Part No.: ' + esc(it.partNo) : '') + (it.qty ? '<br>จำนวน: ' + it.qty + ' ' + esc(it.unit || '') : '') + '<br><span style="color:#fbbf24">' + notes.join('<br>') + '</span></div>', background: '#1e1e1e', color: '#fff' });
+}
 /* ══ ถ่ายรูปให้ AI ช่วยขึ้นทะเบียนเครื่องมือ (แอดมิน) ══ */
 let tvCanvas = null;   // รูปต้นฉบับที่ย่อแล้ว ใช้ครอปรูปแต่ละชิ้น
 let tvRows = [];
@@ -4684,7 +4740,7 @@ function handleQR(code) {
 // GAS_URL ถูกตั้งค่ากลางไว้ที่ตัวแปร __GAS_URL__ ด้านบนของไฟล์แล้ว (ไม่ต้องแก้ตรงนี้)
 const GAS_URL = (typeof __GAS_URL__ !== 'undefined') ? __GAS_URL__ : '';
 const _PART_REQ_FNS = ['webSubmitPartRequest', 'webGetMyPartRequests', 'webListPartRequests', 'webUpdatePartRequest'];
-function _gasUrlFor(fn, base) { return _PART_REQ_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/part-request') : base; }
+function _gasUrlFor(fn, base) { return _PART_REQ_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/part-request') : (fn === 'webReadLabelPhoto' ? String(base).replace(/\/api$/, '/label-read') : base); }
 
 
 // 🆕 ═══════════════════════════════════════════════════
