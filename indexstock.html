@@ -3283,6 +3283,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                             <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabToolsOrders" type="button"><i class="fas fa-heart-broken text-danger me-1"></i> งานซ่อมเครื่องมือ<span class="badge bg-danger rounded-pill ms-2 shadow-sm" id="badge-low-tools" style="display:none;">0</span></button></li>
                             <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabItemsOrders" type="button"><i class="fas fa-shopping-cart text-info me-1"></i> อะไหล่ต้องสั่งเติม<span class="badge bg-danger rounded-pill ms-2 shadow-sm" id="badge-low-items" style="display:none;">0</span></button></li>
                             <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabPartReq" type="button" onclick="loadPartRequests()"><i class="fas fa-screwdriver-wrench text-primary me-1"></i> คำขอสั่งอะไหล่<span class="badge bg-danger rounded-pill ms-2 shadow-sm" id="badge-part-req" style="display:none;">0</span></button></li>
+                            <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabNotes" type="button" onclick="ntdLoad()"><i class="fas fa-note-sticky text-success me-1"></i> โน้ตจากป้าย<span class="badge bg-success rounded-pill ms-2 shadow-sm" id="badge-notes" style="display:none;">0</span></button></li>
                             <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabPO" type="button"><i class="fas fa-file-invoice text-warning me-1"></i> ติดตาม PO ตกค้าง<span class="badge bg-warning text-dark rounded-pill ms-2 shadow-sm" id="badge-pending-po" style="display:none;">0</span></button></li>
                         </ul>
                         <div class="tab-content border-top">
@@ -3304,6 +3305,21 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                                     <button class="btn btn-sm btn-outline-secondary" onclick="loadPartRequests()"><i class="fas fa-sync-alt"></i></button></div>
                                 </div>
                                 <div id="partReqList" style="display:flex;flex-direction:column;gap:10px"></div>
+                            </div>
+                            <div class="tab-pane fade p-4" id="tabNotes">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                    <div class="text-muted small">รายการที่แอดมินสแกนป้ายจากแอปมือถือ พร้อมรูปของในถุง — เลือกหลายรายการแล้วนำเข้าคลังได้ในครั้งเดียว</div>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <input type="search" class="form-control form-control-sm" id="ntdSearch" placeholder="ค้นหาชื่อ/รหัส" oninput="ntdRender()" style="width:180px">
+                                        <select class="form-select form-select-sm" id="ntdFilter" onchange="ntdRender()" style="width:auto"><option value="pending">ยังไม่เข้าคลัง</option><option value="imported">เข้าคลังแล้ว</option><option value="all">ทั้งหมด</option></select>
+                                        <button class="btn btn-sm btn-outline-secondary" onclick="ntdLoad()" title="รีเฟรช"><i class="fas fa-sync-alt"></i></button>
+                                        <button class="btn btn-sm btn-success fw-bold" id="ntdImportBtn" onclick="ntdImportOpen()"><i class="fas fa-box-open me-1"></i> นำเข้าคลัง (0)</button>
+                                        <button class="btn btn-sm btn-outline-danger" id="ntdDelBtn" onclick="ntdDeleteSel()"><i class="fas fa-trash me-1"></i> ลบที่เลือก</button>
+                                        <button class="btn btn-sm btn-outline-secondary" onclick="ntdClearDone()"><i class="fas fa-broom me-1"></i> ล้างที่เข้าคลังแล้ว</button>
+                                    </div>
+                                </div>
+                                <div class="text-muted small mb-2" id="ntdCount"></div>
+                                <div class="table-responsive"><table class="table table-hover align-middle mb-0" id="ntdTable"><thead><tr><th width="40"><input type="checkbox" class="form-check-input" id="ntdAll" onchange="ntdSelAll(this.checked)"></th><th width="70">รูป</th><th width="170">รหัสบนป้าย</th><th>ชื่อรายการ</th><th width="110" class="text-center">จำนวน</th><th width="70">หน่วย</th><th width="190">สแกนโดย</th><th width="190">สถานะ</th><th width="50"></th></tr></thead><tbody id="ntdBody"></tbody></table></div>
                             </div>
                             <div class="tab-pane fade p-4" id="tabPO">
                                 <!-- Sub-tabs สำหรับ PO -->
@@ -5632,7 +5648,8 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
         const GAS_URL = "https://qgcovpqrrnbcxddpfphh.supabase.co/functions/v1/api";
         const _PART_REQ_FNS = ['webSubmitPartRequest', 'webGetMyPartRequests', 'webListPartRequests', 'webUpdatePartRequest'];
         const _STOCK_API_FNS = ['webApiKeyList', 'webApiKeyCreate', 'webApiKeyRevoke'];
-        function _gasUrlFor(fn, base) { return _PART_REQ_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/part-request') : (_STOCK_API_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/stock-api') : base); }
+        const _NOTES_FNS = ['webNotesList', 'webNotesAdd', 'webNotesUpdate', 'webNotesDelete', 'webNotesSetPhoto', 'webNotesDeletePhoto', 'webNotesClearDone', 'webNotesMarkImported'];
+        function _gasUrlFor(fn, base) { if (_NOTES_FNS.indexOf(fn) !== -1) return String(base).replace(/\/api$/, '/notes-api'); return _PART_REQ_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/part-request') : (_STOCK_API_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/stock-api') : base); }
 
         const isGAS = (typeof google !== 'undefined' && google.script && google.script.run && typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:');
         window.isGAS = isGAS;
@@ -5725,7 +5742,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                 // (เรียกซ้ำกี่ครั้งก็ไม่เปลี่ยนข้อมูล) จึงข้ามระบบกันซ้ำไปเลย ฝั่ง backend จะไม่เสียเวลา
                 // stringify/cache ข้อมูลก้อนใหญ่โดยไม่จำเป็น — ผลคือคำสั่งอ่านข้อมูลไม่ช้าขึ้นแม้แต่นิดเดียว
                 const READ_ONLY_FNS = [
-                    'getInventoryData', 'webGetStockLevels', 'getLoginUsers', 'webGetNotes',
+                    'getInventoryData', 'webNotesList', 'webGetStockLevels', 'getLoginUsers', 'webGetNotes',
                     'getUserHistory', 'webGetNextCode', 'webGetStockTakeProgress', 'webGetStockTakeReport',
                     'webGetStockTakeDiffs', 'webGetItemRecentWithdraws', 'webGetMyRetroWithdraws',
                     'webGetMyPendingRetroWithdraws', 'webGetPendingWebRequests', 'webGetMyPendingRequests',
@@ -9636,6 +9653,184 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                         loadPartRequests(true);
                     }, err => Swal.fire({ icon: 'error', title: 'บันทึกไม่สำเร็จ', text: String(err) }));
                 });
+        }
+
+
+        // ★ โน้ตจากป้าย (แอดมินสแกนจากแอปมือถือ) — ดู/แก้/นำเข้าคลังทีละหลายรายการ
+        let ntdItems = [], ntdSel = new Set(), ntdBusy = false;
+        function _ntdCall(fn, args) { return new Promise((resolve, reject) => callGAS(fn, args, resolve, err => reject(new Error(String(err))))); }
+        function ntdLoad() {
+            callGAS('webNotesList', [], res => {
+                if (res && res.success === false) { Swal.fire({ icon: 'error', title: 'โหลดโน้ตไม่สำเร็จ', text: res.error || '' }); return; }
+                ntdItems = (res && res.notes) || []; ntdSel.forEach(id => { const n = ntdItems.find(x => x.id === id); if (!n || n.done) ntdSel.delete(id); });
+                ntdRender();
+            }, err => Swal.fire({ icon: 'error', title: 'โหลดโน้ตไม่สำเร็จ', text: String(err) }));
+        }
+        function ntdVisible() {
+            const f = (document.getElementById('ntdFilter') || {}).value || 'pending', q = String((document.getElementById('ntdSearch') || {}).value || '').trim().toLowerCase();
+            return ntdItems.filter(n => (f === 'all' || (f === 'pending' ? !n.done : n.done)) && (!q || (n.name + ' ' + n.code + ' ' + n.imported).toLowerCase().indexOf(q) >= 0));
+        }
+        function ntdRender() {
+            const body = document.getElementById('ntdBody'); if (!body) return;
+            const list = ntdVisible(), pend = ntdItems.filter(n => !n.done).length;
+            const b = document.getElementById('badge-notes'); if (b) { b.innerText = pend; b.style.display = pend > 0 ? 'inline-block' : 'none'; }
+            document.getElementById('ntdCount').textContent = 'แสดง ' + list.length + ' จาก ' + ntdItems.length + ' รายการ · ยังไม่เข้าคลัง ' + pend;
+            document.getElementById('ntdImportBtn').innerHTML = '<i class="fas fa-box-open me-1"></i> นำเข้าคลัง (' + ntdSel.size + ')';
+            document.getElementById('ntdDelBtn').innerHTML = '<i class="fas fa-trash me-1"></i> ลบที่เลือก' + (ntdSel.size ? ' (' + ntdSel.size + ')' : '');
+            if (!list.length) { body.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-5"><i class="fas fa-note-sticky fs-3 d-block mb-2"></i>ไม่มีรายการ</td></tr>'; return; }
+            body.innerHTML = list.slice(0, 600).map(n => {
+                const t = new Date(n.ts), ts = t.toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+                return `<tr class="${n.done ? 'table-light text-muted' : ''}">
+                    <td><input type="checkbox" class="form-check-input" ${n.done ? 'disabled' : ''} ${ntdSel.has(n.id) ? 'checked' : ''} onchange="ntdSelOne('${n.id}', this.checked)"></td>
+                    <td>${n.photo ? `<img src="${escapeHtml(n.photo)}" style="width:52px;height:52px;object-fit:cover;border-radius:8px;cursor:zoom-in" onclick="ntdShowPhoto('${n.id}')">` : '<span class="text-muted small">—</span>'}</td>
+                    <td class="font-monospace small">${escapeHtml(n.code || '—')}</td>
+                    <td><input class="form-control form-control-sm" value="${escapeHtml(n.name)}" onchange="ntdRename('${n.id}', this.value)"></td>
+                    <td><input type="number" min="1" step="any" class="form-control form-control-sm text-center" value="${n.qty}" onchange="ntdSetQty('${n.id}', this.value)"></td>
+                    <td>${escapeHtml(n.unit || '')}</td>
+                    <td class="small">${escapeHtml(n.by || '')}<br><span class="text-muted">${escapeHtml(ts)}</span></td>
+                    <td class="small">${n.imported ? '<span class="badge bg-success">เข้าคลังแล้ว</span> ' + escapeHtml(n.imported) : (n.done ? '<span class="badge bg-secondary">เสร็จ</span>' : '<span class="badge bg-warning text-dark">รอนำเข้า</span>')}</td>
+                    <td><button class="btn btn-sm btn-outline-danger" onclick="ntdDelete('${n.id}')" title="ลบ"><i class="fas fa-trash"></i></button></td></tr>`;
+            }).join('');
+            const all = document.getElementById('ntdAll'); if (all) all.checked = list.some(n => !n.done) && list.filter(n => !n.done).every(n => ntdSel.has(n.id));
+        }
+        function ntdSelOne(id, on) { if (on) ntdSel.add(id); else ntdSel.delete(id); document.getElementById('ntdImportBtn').innerHTML = '<i class="fas fa-box-open me-1"></i> นำเข้าคลัง (' + ntdSel.size + ')'; document.getElementById('ntdDelBtn').innerHTML = '<i class="fas fa-trash me-1"></i> ลบที่เลือก' + (ntdSel.size ? ' (' + ntdSel.size + ')' : ''); }
+        function ntdSelAll(on) { ntdVisible().forEach(n => { if (!n.done) { if (on) ntdSel.add(n.id); else ntdSel.delete(n.id); } }); ntdRender(); }
+        function ntdGet(id) { return ntdItems.find(n => n.id === id); }
+        function ntdShowPhoto(id) { const n = ntdGet(id); if (n && n.photo) Swal.fire({ title: n.name, imageUrl: n.photo, imageAlt: n.name, showConfirmButton: false, showCloseButton: true, width: 640 }); }
+        function ntdRename(id, v) { const n = ntdGet(id); v = String(v || '').trim(); if (!n || !v || v === n.name) { ntdRender(); return; } const old = n.name; n.name = v; callGAS('webNotesUpdate', [{ id, name: v }], () => {}, e => { n.name = old; ntdRender(); Swal.fire({ icon: 'error', title: 'แก้ชื่อไม่สำเร็จ', text: String(e) }); }); }
+        function ntdSetQty(id, v) { const n = ntdGet(id), q = parseFloat(v); if (!n || !isFinite(q) || q <= 0) { ntdRender(); return; } const old = n.qty; n.qty = q; callGAS('webNotesUpdate', [{ id, qty: q }], () => {}, e => { n.qty = old; ntdRender(); Swal.fire({ icon: 'error', title: 'แก้จำนวนไม่สำเร็จ', text: String(e) }); }); }
+        function ntdDelete(id) {
+            const n = ntdGet(id); if (!n) return;
+            Swal.fire({ icon: 'warning', title: 'ลบรายการนี้?', text: n.name, showCancelButton: true, confirmButtonText: 'ลบ', cancelButtonText: 'ยกเลิก', confirmButtonColor: '#dc3545' }).then(r => {
+                if (!r.isConfirmed) return;
+                callGAS('webNotesDelete', [{ id }], () => { ntdItems = ntdItems.filter(x => x.id !== id); ntdSel.delete(id); ntdRender(); }, e => Swal.fire({ icon: 'error', title: 'ลบไม่สำเร็จ', text: String(e) }));
+            });
+        }
+        async function ntdDeleteSel() {
+            const ids = Array.from(ntdSel); if (!ids.length) { Swal.fire({ icon: 'info', title: 'ยังไม่ได้เลือกรายการ' }); return; }
+            const r = await Swal.fire({ icon: 'warning', title: 'ลบ ' + ids.length + ' รายการที่เลือก?', text: 'ลบรายการและรูปออกจากโน้ต (ไม่กระทบสินค้าในคลัง)', showCancelButton: true, confirmButtonText: 'ลบ', cancelButtonText: 'ยกเลิก', confirmButtonColor: '#dc3545' });
+            if (!r.isConfirmed) return;
+            Swal.fire({ title: 'กำลังลบ...', allowOutsideClick: false, showConfirmButton: false, didOpen: () => Swal.showLoading() });
+            let ok = 0;
+            for (const id of ids) { try { await _ntdCall('webNotesDelete', [{ id }]); ntdItems = ntdItems.filter(x => x.id !== id); ntdSel.delete(id); ok++; } catch (e) { /* ข้าม */ } }
+            Swal.close(); ntdRender();
+            if (ok < ids.length) Swal.fire({ icon: 'warning', title: 'ลบได้ ' + ok + ' จาก ' + ids.length + ' รายการ' });
+        }
+        function ntdClearDone() {
+            const c = ntdItems.filter(n => n.done).length; if (!c) { Swal.fire({ icon: 'info', title: 'ไม่มีรายการที่เข้าคลังแล้ว' }); return; }
+            Swal.fire({ icon: 'question', title: 'ล้างรายการที่เสร็จแล้ว ' + c + ' รายการ?', text: 'ลบออกจากโน้ตเท่านั้น สินค้าในคลังไม่ถูกลบ', showCancelButton: true, confirmButtonText: 'ล้าง', cancelButtonText: 'ยกเลิก' }).then(r => {
+                if (!r.isConfirmed) return;
+                callGAS('webNotesClearDone', [], () => { ntdItems = ntdItems.filter(n => !n.done); ntdRender(); }, e => Swal.fire({ icon: 'error', title: 'ล้างไม่สำเร็จ', text: String(e) }));
+            });
+        }
+        function ntdCatList() {
+            const setCats = String((allData.settings || {}).categories || '').split(',').map(x => x.split(':')[0].trim()).filter(Boolean);
+            const used = [...(allData.items || []), ...(allData.tools || [])].map(i => String(i.category || '').trim()).filter(Boolean);
+            return [...new Set([...used, ...setCats])].sort((a, b) => a.localeCompare(b, 'th'));
+        }
+        function ntdPrefixFor(type, cat) {
+            const s = allData.settings || {}, def = type === 'Tools' ? (s.prefixTool || 'TL') : (s.prefixItem || 'IT');
+            if (s.categories) for (const p of s.categories.split(',')) { const str = p.trim(), ci = str.indexOf(':'); if (ci > 0 && str.slice(0, ci).trim().toLowerCase() === cat.trim().toLowerCase() && str.slice(ci + 1).trim()) return str.slice(ci + 1).trim().toUpperCase().replace(/-+$/, ''); }
+            const cnt = {};
+            ((type === 'Tools' ? allData.tools : allData.items) || []).filter(i => String(i.category || '').trim().toLowerCase() === cat.trim().toLowerCase()).forEach(i => { const m = String(i.code || '').toUpperCase().trim().match(/^([A-Z]+(?:-[A-Z]+)*)-\d+$/); if (m) cnt[m[1]] = (cnt[m[1]] || 0) + 1; });
+            const keys = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]);
+            return (keys[0] || def).replace(/-+$/, '');
+        }
+        function ntdPickCat(cur, cb) {
+            const cats = ntdCatList();
+            const chips = cats.map((c, i) => `<button type="button" class="btn btn-sm ${c === cur ? 'btn-warning' : 'btn-outline-primary'} m-1" data-i="${i}">${escapeHtml(c)}</button>`).join('');
+            let picked = false;
+            Swal.fire({ title: 'เลือกหมวดหมู่', showConfirmButton: false, showCancelButton: true, cancelButtonText: 'กลับ', width: 560,
+                html: '<div style="max-height:55vh;overflow-y:auto">' + (chips || '<div class="text-muted py-3">ยังไม่มีหมวดหมู่</div>') + '</div><button type="button" id="ntdcNew" class="btn btn-outline-secondary w-100 mt-3" style="border-style:dashed"><i class="fas fa-plus me-1"></i> สร้างหมวดหมู่ใหม่</button>',
+                didOpen: pop => {
+                    pop.querySelectorAll('button[data-i]').forEach(b => b.addEventListener('click', () => { picked = true; Swal.close(); cb(cats[parseInt(b.dataset.i, 10)]); }));
+                    pop.querySelector('#ntdcNew').addEventListener('click', async () => {
+                        picked = true;
+                        const r = await Swal.fire({ title: 'ชื่อหมวดหมู่ใหม่', input: 'text', showCancelButton: true, confirmButtonText: 'ตกลง', cancelButtonText: 'ยกเลิก' });
+                        cb(r.isConfirmed && String(r.value || '').trim() ? String(r.value).trim() : cur);
+                    });
+                } }).then(() => { if (!picked) cb(cur); });
+        }
+        async function ntdImportOpen(optIn) {
+            if (ntdBusy) return;
+            const ids = Array.from(ntdSel).filter(id => { const n = ntdGet(id); return n && !n.done; });
+            if (!ids.length) { Swal.fire({ icon: 'info', title: 'ยังไม่ได้เลือกรายการ', text: 'ติ๊กช่องหน้ารายการ หรือติ๊กช่องหัวตารางเพื่อเลือกทั้งหมด' }); return; }
+            const o0 = Object.assign({ type: 'Items', cat: '', unit: 'ชิ้น', min: 0, loc: '', img: true }, optIn || {});
+            const read = () => { const v = id => document.getElementById(id); return { type: v('ntdiType').value, cat: o0.cat, unit: v('ntdiUnit').value.trim() || 'ชิ้น', min: parseFloat(v('ntdiMin').value) || 0, loc: v('ntdiLoc').value.trim(), img: v('ntdiImg').checked }; };
+            let goPick = false;
+            const r = await Swal.fire({ title: 'นำเข้าคลัง ' + ids.length + ' รายการ', showCancelButton: true, confirmButtonText: 'ตรวจสอบและนำเข้า', cancelButtonText: 'ยกเลิก', confirmButtonColor: '#198754', width: 520,
+                html: `<div class="text-start small">
+                    <label class="fw-bold">ประเภท</label><select id="ntdiType" class="form-select mb-2"><option value="Items" ${o0.type === 'Items' ? 'selected' : ''}>อะไหล่ (Items)</option><option value="Tools" ${o0.type === 'Tools' ? 'selected' : ''}>เครื่องมือ (Tools)</option></select>
+                    <label class="fw-bold">หมวดหมู่ (ใช้กับทุกรายการที่เลือก)</label><div id="ntdiCatBtn" class="form-control mb-2 d-flex justify-content-between align-items-center" style="cursor:pointer;${o0.cat ? 'color:#b45309;font-weight:700' : 'color:#6c757d'}"><span>${o0.cat ? escapeHtml(o0.cat) : 'คลิกเพื่อเลือกหมวดหมู่'}</span><i class="fas fa-chevron-down"></i></div>
+                    <div class="row g-2 mb-2"><div class="col"><label class="fw-bold">หน่วย (ถ้าป้ายไม่มี)</label><input id="ntdiUnit" class="form-control" value="${escapeHtml(o0.unit)}"></div><div class="col"><label class="fw-bold">Min Stock</label><input id="ntdiMin" type="number" min="0" class="form-control" value="${o0.min}"></div></div>
+                    <label class="fw-bold">ตำแหน่งเก็บ (ไม่บังคับ)</label><input id="ntdiLoc" class="form-control mb-2" value="${escapeHtml(o0.loc)}">
+                    <div class="form-check mb-2"><input type="checkbox" class="form-check-input" id="ntdiImg" ${o0.img ? 'checked' : ''}><label class="form-check-label" for="ntdiImg">ใช้รูปของในถุงเป็นรูปสินค้า</label></div>
+                    <div class="text-muted">รหัสสินค้าสร้างให้ตามหมวดหมู่ · รหัสบนป้ายเก็บไว้ในช่อง Part No. (ถ้าเป็นเครื่องมือ ใช้รหัสบนป้ายเป็นรหัสสินค้า)</div></div>`,
+                didOpen: pop => { pop.querySelector('#ntdiCatBtn').addEventListener('click', () => { goPick = true; Object.assign(o0, read()); Swal.close(); }); },
+                preConfirm: () => { const o = read(); if (!o.cat) { Swal.showValidationMessage('กรุณาเลือกหมวดหมู่'); return false; } return o; } });
+            if (goPick) { ntdPickCat(o0.cat, cat => { o0.cat = cat; ntdImportOpen(o0); }); return; }
+            if (!r.isConfirmed) return;
+            ntdImportRun(ids, r.value);
+        }
+        async function ntdImportRun(ids, o) {
+            ntdBusy = true;
+            const prog = t => { const el = document.getElementById('ntdiProg'); if (el) el.innerHTML = t; };
+            Swal.fire({ title: 'กำลังนำเข้า...', html: '<div id="ntdiProg">เตรียมข้อมูล...</div>', allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false, didOpen: () => Swal.showLoading() });
+            try {
+                await new Promise(res => callGAS('getInventoryData', [], d => { if (d) allData = d; res(); }, () => res()));
+                const isTool = o.type === 'Tools', all = (allData.items || []).concat(allData.tools || []);
+                const haveName = new Set(all.map(i => String(i.name || '').trim().toLowerCase())), haveCode = new Set(all.map(i => String(i.code || '').toUpperCase())), havePart = new Set(all.map(i => String(i.partNo || '').toUpperCase()).filter(Boolean));
+                const rows = [], skipped = [], seenName = new Set(), seenCode = new Set();
+                for (const id of ids) {
+                    const n = ntdGet(id); if (!n) continue;
+                    const nm = String(n.name || '').trim(), key = nm.toLowerCase(), lc = String(n.code || '').toUpperCase();
+                    if (!nm) { skipped.push('(ไม่มีชื่อ)'); continue; }
+                    if (haveName.has(key) || seenName.has(key)) { skipped.push(nm + ' (ชื่อซ้ำ)'); continue; }
+                    if (lc && !isTool && (havePart.has(lc) || haveCode.has(lc))) { skipped.push(nm + ' (รหัส ' + lc + ' มีในคลังแล้ว)'); continue; }
+                    seenName.add(key);
+                    let code = '';
+                    if (isTool && /^[A-Z]{1,4}(-\d+)+$/.test(lc) && !haveCode.has(lc) && !seenCode.has(lc)) { code = lc; seenCode.add(lc); }
+                    rows.push({ id, n, code, qty: Math.max(1, Number(n.qty) || 1), unit: n.unit || o.unit });
+                }
+                if (!rows.length) { ntdBusy = false; Swal.fire({ icon: 'info', title: 'ไม่มีรายการให้นำเข้า', html: 'ทุกรายการซ้ำกับของที่มีในคลังแล้ว<br><small>' + skipped.slice(0, 8).map(escapeHtml).join('<br>') + '</small>' }); return; }
+                prog('ออกรหัสสินค้า...');
+                const prefix = ntdPrefixFor(o.type, o.cat); let cur = null;
+                if (rows.some(r => !r.code)) {
+                    const res = await _ntdCall('webGetNextCode', [{ prefix }]);
+                    const m = String(res.nextCode).match(/^(.*?)(\d+)$/);
+                    cur = { head: m ? m[1] : prefix + '-', num: m ? parseInt(m[2], 10) : 1, len: m ? m[2].length : 3 };
+                }
+                rows.forEach(r => { if (!r.code) { r.code = cur.head + String(cur.num).padStart(cur.len, '0'); cur.num++; } });
+                let done = 0; const added = [];
+                for (let i = 0; i < rows.length; i += 25) {
+                    const chunk = rows.slice(i, i + 25);
+                    prog('บันทึกเข้าคลัง ' + Math.min(i + 25, rows.length) + '/' + rows.length + '...');
+                    const payload = chunk.map(r => ({ type: o.type, category: o.cat, code: r.code, name: r.n.name, unit: r.unit, min: o.min, qty: r.qty, price: '', location: o.loc, partNo: isTool ? '' : (r.n.code || ''), remark: 'นำเข้าจากโน้ตสแกนป้าย', user: currentUserProfile.name, userId: currentUserProfile.uid }));
+                    await _ntdCall('webAddNewItems', [payload]);
+                    done += chunk.length; added.push(...chunk);
+                    await _ntdCall('webNotesMarkImported', [{ items: chunk.map(r => ({ id: r.id, code: r.code })) }]);
+                    chunk.forEach(r => { r.n.done = true; r.n.imported = r.code; ntdSel.delete(r.id); });
+                }
+                let imgFail = 0, imgN = 0; const withImg = o.img ? added.filter(r => r.n.photo) : [];
+                for (const r of withImg) {
+                    imgN++; prog('อัปโหลดรูป ' + imgN + '/' + withImg.length + '...');
+                    try {
+                        const blob = await (await fetch(r.n.photo)).blob();
+                        const b64 = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = rej; fr.readAsDataURL(blob); });
+                        await _ntdCall('webSaveItemImage', [{ code: r.code, type: isTool ? 'tool' : 'item', base64: b64, mimeType: blob.type || 'image/jpeg', userName: currentUserProfile.name, userId: currentUserProfile.uid }]);
+                    } catch (e) { imgFail++; }
+                }
+                try { writeAudit('NEW_ITEM', 'นำเข้าจากโน้ตสแกนป้าย ' + done + ' รายการ — ประเภท: ' + o.type + ' | หมวด: ' + o.cat + ' | รหัส: ' + rows[0].code + (rows.length > 1 ? ' ถึง ' + rows[rows.length - 1].code : '')); } catch (e) {}
+                callGAS('getInventoryData', [], d => { if (d) { allData = d; try { onDataLoaded(allData); } catch (e) {} } }, null);
+                ntdBusy = false; ntdRender();
+                Swal.fire({ icon: (skipped.length || imgFail) ? 'warning' : 'success', title: 'นำเข้าแล้ว ' + done + ' รายการ',
+                    html: `<div>หมวด: ${escapeHtml(o.cat)}<br>รหัสที่ได้: ${escapeHtml(rows[0].code)}${rows.length > 1 ? ' ถึง ' + escapeHtml(rows[rows.length - 1].code) : ''}</div>` +
+                        (skipped.length ? `<div class="mt-2 small text-warning">ข้าม ${skipped.length} รายการ (ยังอยู่ในโน้ต):<br>${skipped.slice(0, 8).map(escapeHtml).join('<br>')}${skipped.length > 8 ? '<br>…' : ''}</div>` : '') +
+                        (imgFail ? `<div class="mt-2 small text-warning">รูป ${imgFail} รายการอัปโหลดไม่สำเร็จ (เพิ่มรูปทีหลังได้ในหน้าสินค้า)</div>` : '') });
+            } catch (e) {
+                ntdBusy = false; ntdLoad();
+                Swal.fire({ icon: 'error', title: 'นำเข้าไม่สำเร็จ', text: String(e && e.message || e) + ' — รายการที่นำเข้าไปแล้วถูกทำเครื่องหมายไว้ ที่เหลือยังอยู่ในโน้ต เลือกแล้วลองใหม่ได้' });
+            }
         }
 
         function renderMonthlyOrders(damagedItems, lowItems, pos) {
