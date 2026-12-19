@@ -4114,7 +4114,7 @@ function niPickCat() {
 /* ══ สแกนป้ายด้วยกล้อง: เปิดกล้อง → ตัดเฉพาะกรอบ → อ่านตัวอักษรในเครื่อง (Tesseract.js, ไม่ใช้ AI/อินเทอร์เน็ตส่งรูป) → เติมฟอร์ม ══ */
 const LS_TESS_SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
 const LS_LANG_PATH = 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng/4.0.0_best_int';
-let lsStream = null, lsWorker = null, lsRunning = false, lsBusy = false, lsLast = null, lsHits = 0, lsTimer = null, lsLatest = null;
+let lsStream = null, lsWorker = null, lsRunning = false, lsBusy = false, lsLast = null, lsHits = 0, lsTimer = null, lsLatest = null, lsVotes = {};
 
 function lsLoadTess() {
   if (window.Tesseract) return Promise.resolve();
@@ -4167,7 +4167,7 @@ async function lsOpen() {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { Swal.fire({ icon: 'error', title: 'เปิดกล้องไม่ได้', text: 'เบราว์เซอร์นี้ไม่รองรับกล้อง ใช้ปุ่ม "ถ่ายรูปให้ AI อ่านแทน"', background: '#1e1e1e', color: '#fff' }); return; }
   const o = document.getElementById('lsOverlay'); o.style.display = 'flex'; lsLayout();
   const st = document.getElementById('lsStatus'), live = document.getElementById('lsLive');
-  live.textContent = ''; lsLatest = null; lsLast = null; lsHits = 0; lsSetUse(false);
+  live.textContent = ''; lsLatest = null; lsLast = null; lsHits = 0; lsVotes = {}; lsSetUse(false);
   st.textContent = 'กำลังเปิดกล้อง...';
   try {
     lsStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
@@ -4204,8 +4204,9 @@ async function lsLoop() {
         if (ok) {
           lsLatest = p; lsSetUse(true);
           live.innerHTML = 'Part No.: <b>' + esc(p.code) + '</b><br>' + (p.name ? 'ชื่อ: <b>' + esc(p.name) + '</b>' : '') + (p.qty ? ' · จำนวน: <b>' + p.qty + '</b>' : '');
-          const key = [p.code, p.name].join('|');
-          if (key === lsLast) lsHits++; else { lsLast = key; lsHits = 1; }
+          // นับเฉพาะ "รหัส" ให้ตรงกัน 2 รอบติด (ชื่ออ่านเพี้ยนได้ระหว่างรอบ) แล้วเลือกชื่อที่อ่านซ้ำบ่อยสุดของรหัสนั้น
+          if (p.code === lsLast) lsHits++; else { lsLast = p.code; lsHits = 1; lsVotes = {}; }
+          if (p.name) { lsVotes[p.name] = (lsVotes[p.name] || 0) + 1; let best = p.name; for (const k in lsVotes) if (lsVotes[k] > lsVotes[best]) best = k; lsLatest = Object.assign({}, p, { name: best }); }
           if (p.code && lsHits >= 2) { lsUseNow(); return; }   // เจอรหัสบนป้ายตรงกัน 2 รอบติด → เติมให้เลย (ป้ายที่ไม่มีรหัสให้กดปุ่ม "ใช้ค่าที่อ่านได้")
         } else { lsLast = null; lsHits = 0; live.textContent = 'ยังไม่เจอรหัสบนป้าย — ขยับให้ป้ายเต็มกรอบและไม่สะท้อนแสง'; }
       }
