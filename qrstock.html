@@ -4112,13 +4112,19 @@ function niPickCat() {
   });
 }
 /* ══ สแกนป้ายด้วยกล้อง: เปิดกล้อง → ตัดเฉพาะกรอบ → อ่านตัวอักษรในเครื่อง (Tesseract.js, ไม่ใช้ AI/อินเทอร์เน็ตส่งรูป) → เติมฟอร์ม ══ */
+const LS_OCR_DIR = new URL('ocr/', location.href).href;   // ไฟล์ตัวอ่านเก็บไว้ในเว็บเดียวกัน (ไม่ต้องพึ่ง CDN)
 const LS_TESS_SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
 const LS_LANG_PATH = 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng/4.0.0_best_int';
 let lsStream = null, lsWorker = null, lsRunning = false, lsBusy = false, lsLast = null, lsHits = 0, lsTimer = null, lsLatest = null, lsVotes = {};
 
 function lsLoadTess() {
   if (window.Tesseract) return Promise.resolve();
-  return new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = LS_TESS_SRC; sc.onload = res; sc.onerror = () => rej(new Error('โหลดตัวอ่านตัวอักษรไม่ได้ (ตรวจอินเทอร์เน็ต)')); document.head.appendChild(sc); });
+  const load = src => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = src; sc.onload = res; sc.onerror = () => rej(new Error('โหลดไม่ได้: ' + src)); document.head.appendChild(sc); });
+  return load(LS_OCR_DIR + 'tesseract.min.js').catch(() => load(LS_TESS_SRC)).catch(() => { throw new Error('โหลดตัวอ่านตัวอักษรไม่ได้ (ตรวจอินเทอร์เน็ต)'); });
+}
+async function lsMakeWorker() {
+  try { return await Tesseract.createWorker('eng', 1, { workerPath: LS_OCR_DIR + 'worker.min.js', corePath: LS_OCR_DIR, langPath: LS_OCR_DIR, gzip: true, cacheMethod: 'none' }); }
+  catch (e1) { return await Tesseract.createWorker('eng', 1, { langPath: LS_LANG_PATH, gzip: true }); }
 }
 function lsLayout() {
   const o = document.getElementById('lsOverlay'), f = document.getElementById('lsFrame');
@@ -4176,7 +4182,7 @@ async function lsOpen() {
   try {
     st.textContent = 'กำลังเตรียมตัวอ่านตัวอักษร (ครั้งแรกอาจใช้เวลาสักครู่)...';
     await lsLoadTess();
-    if (!lsWorker) { lsWorker = await Tesseract.createWorker('eng', 1, { langPath: LS_LANG_PATH, gzip: true }); await lsWorker.setParameters({ tessedit_pageseg_mode: '6' }); }
+    if (!lsWorker) { lsWorker = await lsMakeWorker(); await lsWorker.setParameters({ tessedit_pageseg_mode: '6' }); }
   } catch (e) { lsClose(true); Swal.fire({ icon: 'error', title: 'เตรียมตัวอ่านไม่สำเร็จ', text: String(e.message || e), background: '#1e1e1e', color: '#fff' }); return; }
   st.textContent = 'เล็งป้ายให้อยู่ในกรอบสีเหลือง ถือนิ่ง ๆ';
   lsRunning = true; lsLoop();
