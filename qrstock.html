@@ -4161,10 +4161,15 @@ function lsParse(text) {
   // ── ป้ายแบบเก่า (รหัส / ชื่อ / เลขยาว / จำนวน) ──
   let code = '', codeLine = -1;
   lines.forEach((ln, i) => { if (!code) { const f = findCode(ln); if (f) { code = f.code; codeLine = i; } } });
-  const nameParts = []; let qty = 0, i = codeLine + 1;
+  const nameParts = []; let qty = 0, i = codeLine + 1, gotLong = false;
   for (; i < lines.length; i++) {
     const ln = lines[i];
-    if (/[A-Za-z]{3,}/.test(ln) || /\d{5,}/.test(ln)) nameParts.push(ln.replace(/\s*\(\s*/g, ' (').replace(/\s*\)/g, ')'));   // ชื่อ/เลขยาว
+    // ตัดสิ่งที่ OCR อ่านเกินมาจากพื้นหลัง/ฟันสายพาน: ขีด-สัญลักษณ์นำหน้า และทุกอย่างหลังเครื่องหมาย = * | ~ ^
+    const cl = ln.replace(/^[^A-Za-z0-9(]+/, '').split(/[=*|~^«»<>]/)[0].replace(/[\s\-:.,]+$/, '').trim();
+    if (gotLong) { const q1 = ln.replace(/[^0-9 ]/g, ' ').match(/\b\d{1,5}\b/g); if (q1 && !/[A-Za-z]{3,}/.test(ln)) { qty = parseInt(q1[q1.length - 1], 10) || 0; break; } continue; }   // หลังเลขยาว: ข้ามขยะ รอบรรทัดจำนวน
+    const lm = cl.match(/^\d{8,}\b/);
+    if (lm) { nameParts.push(lm[0]); gotLong = true; continue; }   // บรรทัดเลขยาว (เลขวัสดุ) = ท้ายชื่อ ส่วนที่ตามหลังเป็นขยะ
+    if (/[A-Za-z]{3,}/.test(cl) || /\d{5,}/.test(cl)) nameParts.push(cl.replace(/\s*\(\s*/g, ' (').replace(/\s*\)/g, ')'));   // ชื่อ/เลขยาว
     else { const nums = ln.match(/\b\d{1,5}\b/g); if (nums) qty = parseInt(nums[nums.length - 1], 10) || 0; break; }   // บรรทัดจำนวน
   }
   return { code, name: nameParts.join(' ').trim(), partNo: '', extraNo: '', qty };
