@@ -1263,6 +1263,7 @@ body{display:flex;flex-direction:column}
   <div style="padding:8px 16px 0;font-size:12px;color:var(--text3)" id="ntCount"></div>
   <div style="flex:1;overflow-y:auto;padding:10px 16px 90px" id="ntList"></div>
   <input type="file" id="ntFile" accept="image/*" capture="environment" style="display:none" onchange="ntPhotoPicked(this)">
+  <input type="file" id="ntFileGal" accept="image/*" style="display:none" onchange="ntPhotoPicked(this)">
 </div>
 <div id="ntCrop" style="display:none;position:fixed;top:0;left:0;right:0;height:100dvh;z-index:970;background:#000;flex-direction:column">
   <div style="padding:max(10px,env(safe-area-inset-top)) 12px 8px;display:flex;flex-direction:column;gap:8px">
@@ -4328,10 +4329,11 @@ function lsBatchAdd(p) {
     let info = '<div style="font-size:14px">' + esc(p.name || p.code) + '</div><div style="font-size:12px;color:#9ca3af;font-family:monospace">' + esc(p.code) + '</div>';
     if (dup) info += '<div style="font-size:13px;color:#fbbf24;margin-top:8px">⚠ รหัสนี้เคยจดในโน้ตไว้แล้ว' + (r.note && r.note.by ? ' (โดย ' + esc(r.note.by) + ')' : '') + ' — ไม่เพิ่มซ้ำ</div>';
     if (inv) info += '<div style="font-size:13px;color:#fbbf24;margin-top:8px">⚠ มีในคลังอยู่แล้ว: ' + esc(inv.name) + ' (' + esc(inv.code) + ') คงเหลือ ' + esc(inv.stock) + ' ' + esc(inv.unit || '') + '</div>';
-    info += '<div style="font-size:13px;color:#9ca3af;margin-top:8px">' + (dup ? 'ถ่ายรูปของในถุงใหม่แทนรูปเดิมไหม' : 'ถ่ายรูปของที่อยู่ในถุงต่อเลย') + '</div>';
+    info += '<div style="font-size:13px;color:#9ca3af;margin-top:8px">' + (dup ? 'ถ่ายรูปของในถุงใหม่แทนรูปเดิมไหม' : 'ถ่ายรูปของที่อยู่ในถุงต่อเลย') + '</div>' + (nid ? '<button class="ni-upload-btn" style="width:100%;margin-top:10px" onclick="ntResume=true;window._ntGal=true;ntPhotoFor(\'' + nid + '\',true);Swal.close()"><i class="fas fa-images"></i> เลือกรูปจากคลังรูปในเครื่อง</button>' : '');
     Swal.fire({ icon: (dup || inv) ? 'warning' : 'success', title: dup ? 'เคยจดแล้ว' : 'จดแล้ว (' + lsBatchN + ')', html: info, background: '#1e1e1e', color: '#fff',
       allowOutsideClick: false, showDenyButton: true, showCancelButton: true,
       confirmButtonText: '<i class="fas fa-camera"></i> ถ่ายรูปของในถุง', denyButtonText: 'ข้าม → ใบต่อไป', cancelButtonText: 'เสร็จ', confirmButtonColor: '#10b981', denyButtonColor: '#475569' }).then(x => {
+      if (window._ntGal) { window._ntGal = false; return; }
       if (x.isConfirmed && nid) { ntResume = true; ntPhotoFor(nid); }
       else if (x.isDenied) { lsOpen(); }
       else { lsBatchEnd(); }
@@ -4424,12 +4426,13 @@ function ntPhotoMenu(id) {
   const n = ntGet(id); if (!n) return; const ph = n._tmp || n.photo;
   Swal.fire({ title: esc(n.name), background: '#1e1e1e', color: '#fff', showConfirmButton: false, showCancelButton: true, cancelButtonText: 'ปิด',
     html: (ph ? '<img src="' + ph + '" style="max-width:100%;max-height:40vh;border-radius:10px;margin-bottom:10px"><br><button class="ni-upload-btn" style="width:100%;margin:4px 0;border-color:#34d399;color:#34d399" onclick="Swal.close();ntCropOpen(\'' + id + '\')"><i class="fas fa-crop-simple"></i> ตัดรูป (เก็บเฉพาะของในถุง)</button>' : '') +
-      '<button class="ni-upload-btn" style="width:100%;margin:4px 0" onclick="Swal.close();ntPhotoFor(\'' + id + '\')"><i class="fas fa-camera"></i> ' + (ph ? 'ถ่ายรูปใหม่' : 'ถ่ายรูปของในถุง') + '</button>' +
+      '<button class="ni-upload-btn" style="width:100%;margin:4px 0" onclick="ntPhotoFor(\'' + id + '\');Swal.close()"><i class="fas fa-camera"></i> ' + (ph ? 'ถ่ายรูปใหม่' : 'ถ่ายรูปของในถุง') + '</button>' +
+      '<button class="ni-upload-btn" style="width:100%;margin:4px 0" onclick="ntPhotoFor(\'' + id + '\',true);Swal.close()"><i class="fas fa-images"></i> เลือกรูปจากคลังรูปในเครื่อง</button>' +
       (ph ? '<button class="ni-upload-btn" style="width:100%;margin:4px 0;color:var(--red)" onclick="Swal.close();ntDelPhoto(\'' + id + '\')"><i class="fas fa-trash"></i> ลบรูป</button>' : '') });
 }
 function ntDelPhoto(id) { callGAS('webNotesDeletePhoto', [{ id }], () => { const n = ntGet(id); if (n) { n.photo = ''; n._tmp = ''; ntRender(); } }, ntErr); }
-function ntPhotoFor(id) { ntPhotoId = id; document.getElementById('ntFile').click(); }
-document.getElementById('ntFile').addEventListener('cancel', () => ntAfterPhoto());
+function ntPhotoFor(id, gallery) { ntPhotoId = id; document.getElementById(gallery ? 'ntFileGal' : 'ntFile').click(); }
+['ntFile', 'ntFileGal'].forEach(k => document.getElementById(k).addEventListener('cancel', () => ntAfterPhoto()));
 function ntUpload(id, dataUrl, done) {
   const n = ntGet(id); if (!n) return;
   n._tmp = dataUrl; ntRender();
