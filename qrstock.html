@@ -4116,7 +4116,7 @@ function niPickCat() {
 const LS_OCR_DIR = new URL('ocr/', location.href).href;   // ไฟล์ตัวอ่านเก็บไว้ในเว็บเดียวกัน (ไม่ต้องพึ่ง CDN)
 const LS_TESS_SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
 const LS_LANG_PATH = 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/eng/4.0.0_best_int';
-let lsStream = null, lsWorker = null, lsRunning = false, lsBusy = false, lsLast = null, lsHits = 0, lsTimer = null, lsLatest = null, lsVotes = {};
+let lsStream = null, lsWorker = null, lsRunning = false, lsBusy = false, lsLast = null, lsHits = 0, lsTimer = null, lsLatest = null, lsVotes = {}, lsStable = false;
 
 function lsLoadTess() {
   if (window.Tesseract) return Promise.resolve();
@@ -4133,12 +4133,66 @@ function lsLayout() {
   f.style.width = w + 'px'; f.style.height = h + 'px'; f.style.left = Math.round((cw - w) / 2) + 'px'; f.style.top = Math.round(Math.max(70, (ch - h) / 2 - 40)) + 'px';
 }
 // อ่านบรรทัดข้อความของป้าย (แม่แบบที่ล็อกไว้): บรรทัดรหัสใหญ่ = Part No. · บรรทัดถัดลงมา (ชื่อ + เลขยาว) = ชื่อรายการ · บรรทัดท้าย (ตัวเลขเล็ก) = จำนวน
+// ── ตัวช่วยแก้คำที่ OCR อ่านเพี้ยน (ใช้ชื่อ/รหัสที่มีอยู่ในคลังเป็นตัวอ้างอิง) ──
+const LS_BASE_WORDS = 'belt synchronous timing bearing washer screw bolt nut ring guide spring motor valve sensor cable filter gasket bushing pulley chain gear shaft mold bottom wrench socket pliers hammer drill blade cutter roller sleeve pin plate clamp hose pipe cylinder switch relay fuse lamp brush coupling bracket spacer collar flange seal piston needle cover holder'.split(' ');
+let _lsVocabCache = null, _lsVocabN = -1;
+function lsVocab() {
+  const all = (typeof allData !== 'undefined' && allData && allData.items ? allData.items : []).concat(typeof allData !== 'undefined' && allData && allData.tools ? allData.tools : []);
+  if (_lsVocabCache && _lsVocabN === all.length) return _lsVocabCache;
+  const set = new Set(LS_BASE_WORDS);
+  all.forEach(i => String(i.name || '').toLowerCase().split(/[^a-z]+/).forEach(w => { if (w.length >= 4) set.add(w); }));
+  _lsVocabCache = set; _lsVocabN = all.length; return set;
+}
+function lsFixWord(w) {   // แก้คำภาษาอังกฤษที่เพี้ยน 1 ตัว (เช่น beft→belt) เมื่อมีคำใกล้เคียงคำเดียวในรายการอ้างอิง
+  if (!/^[A-Za-z]{4,}$/.test(w)) return w;
+  const lw = w.toLowerCase(), V = lsVocab(); if (V.has(lw)) return w;
+  let hit = null, n = 0;
+  V.forEach(v => { if (v.length !== lw.length) return; let d = 0; for (let i = 0; i < v.length && d < 2; i++) if (v[i] !== lw[i]) d++; if (d === 1) { hit = v; n++; } });
+  if (n !== 1) return w;
+  return w[0] === w[0].toUpperCase() ? hit[0].toUpperCase() + hit.slice(1) : hit;
+}
+function lsKnownPrefixes() {
+  const set = new Set(['TL']);
+  if (typeof allData !== 'undefined' && allData) (allData.items || []).concat(allData.tools || []).forEach(i => [i.partNo, i.code].forEach(c => { const m = String(c || '').toUpperCase().match(/^([A-Z]{1,4})-\d/); if (m) set.add(m[1]); }));
+  return Array.from(set);
+}
+function lsPrefixFix(raw) {   // คำนำหน้ารหัสที่อ่านเพี้ยนเป็นเลข (เช่น 71L→TL) แก้เป็นคำนำหน้าที่รู้จัก ถ้าใกล้เคียงชัดเจน
+  const r = String(raw).toUpperCase();
+  if (/^[A-Z]{1,4}$/.test(r)) return r;
+  const same = { '7': 'T', '1': 'LI', '0': 'O', '5': 'S', '8': 'B', '2': 'Z', '4': 'A' };
+  const cost = (a, b) => a === b ? 0 : ((same[a] || '').indexOf(b) >= 0 ? 0 : 1);
+  let best = null, bc = 9, tie = false;
+  lsKnownPrefixes().forEach(k => {
+    const d = []; for (let i = 0; i <= r.length; i++) { d[i] = [i]; } for (let j = 0; j <= k.length; j++) d[0][j] = j;
+    for (let i = 1; i <= r.length; i++) for (let j = 1; j <= k.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost(r[i - 1], k[j - 1]));
+    const c = d[r.length][k.length]; if (c < bc) { bc = c; best = k; tie = false; } else if (c === bc) tie = true;
+  });
+  return (bc <= 1 && !tie) ? best : '';
+}
+function lsCleanName(ln) {   // ล้างบรรทัดชื่อ: ตัดสัญลักษณ์/คำสั้นๆ ที่ไม่ใช่คำจริง แก้คำเพี้ยน แยกตัวอักษรติดตัวเลข
+  let t = String(ln).replace(/^[^A-Za-z0-9(]+/, '');
+  const eq = t.search(/[=*|~^«»<>]/);
+  if (eq >= 0) { const after = t.slice(eq + 1); t = /\d{8,}/.test(after) ? t.slice(0, eq) + ' ' + after.match(/\d{8,}/)[0] : t.slice(0, eq); }
+  const toks = t.split(/\s+/).filter(x => x && /[A-Za-z0-9]/.test(x)).filter(x => /\d/.test(x) || x.replace(/[^A-Za-z]/g, '').length > 2 || /[-/]/.test(x));
+  const out = [];
+  toks.forEach(x => {
+    const m = x.match(/^([A-Za-z]{3,})(\d{3,})$/);
+    if (m) { const f = lsFixWord(m[1]); if (lsVocab().has(f.toLowerCase())) { out.push(f, m[2]); return; } }
+    out.push(lsFixWord(x.replace(/[^A-Za-z0-9()\-./]+$/, '')));
+  });
+  return out.join(' ').replace(/\s*\(\s*/g, ' (').replace(/\s*\)/g, ')').trim();
+}
 function lsParse(text) {
   const lines = String(text || '').split(/\n/).map(x => x.replace(/[|_~`\[\]{}]/g, ' ').replace(/\s+/g, ' ').trim()).filter(x => x.length >= 2);
   // แก้ตัวอักษรที่ OCR มักอ่านสลับในส่วนตัวเลขของรหัส (O→0, B→8, S→5, I/l→1)
   const fixCode = (a, b, c) => a + '-' + [b, c].filter(Boolean).map(x => x.replace(/O/g, '0').replace(/B/g, '8').replace(/S/g, '5').replace(/[IL]/g, '1')).join('-');
   const CODE_RE = /\b([A-Z]{1,4})\s?-\s?([0-9OBSIL]{1,3})(?:\s?-\s?([0-9OBSIL]{1,5}))+\b/;
-  const findCode = ln => { const m = ln.toUpperCase().match(/\b([A-Z]{1,4})\s?-\s?([0-9OBSIL]{1,3})\s?-\s?([0-9OBSIL]{1,5})\b/); return m ? { code: fixCode(m[1], m[2], m[3]), raw: m[0] } : null; };
+  const findCode = ln => {
+    const m = ln.toUpperCase().match(/\b([A-Z0-9]{1,4})[\s.]*[-—–][\s.]*([0-9OBSIL]{1,3})[\s.]*[-—–][\s.]*([0-9OBSIL]{1,5})\b/);
+    if (!m) return null;
+    const pre = lsPrefixFix(m[1]); if (!pre) return null;
+    return { code: fixCode(pre, m[2], m[3]), raw: m[0] };
+  };
   const up = lines.map(x => x.toUpperCase());
   // ── ป้ายแบบใหม่ (ตาราง NAME / SKU / QTY) ──
   const nameIdx = up.findIndex(l => /^NAME\b/.test(l));
@@ -4161,18 +4215,18 @@ function lsParse(text) {
   // ── ป้ายแบบเก่า (รหัส / ชื่อ / เลขยาว / จำนวน) ──
   let code = '', codeLine = -1;
   lines.forEach((ln, i) => { if (!code) { const f = findCode(ln); if (f) { code = f.code; codeLine = i; } } });
-  const nameParts = []; let qty = 0, i = codeLine + 1, gotLong = false;
+  const core = []; let qty = 0, i = codeLine + 1, longNo = '';
   for (; i < lines.length; i++) {
     const ln = lines[i];
-    // ตัดสิ่งที่ OCR อ่านเกินมาจากพื้นหลัง/ฟันสายพาน: ขีด-สัญลักษณ์นำหน้า และทุกอย่างหลังเครื่องหมาย = * | ~ ^
-    const cl = ln.replace(/^[^A-Za-z0-9(]+/, '').split(/[=*|~^«»<>]/)[0].replace(/[\s\-:.,]+$/, '').trim();
-    if (gotLong) { const q1 = ln.replace(/[^0-9 ]/g, ' ').match(/\b\d{1,5}\b/g); if (q1 && !/[A-Za-z]{3,}/.test(ln)) { qty = parseInt(q1[q1.length - 1], 10) || 0; break; } continue; }   // หลังเลขยาว: ข้ามขยะ รอบรรทัดจำนวน
-    const lm = cl.match(/^\d{8,}\b/);
-    if (lm) { nameParts.push(lm[0]); gotLong = true; continue; }   // บรรทัดเลขยาว (เลขวัสดุ) = ท้ายชื่อ ส่วนที่ตามหลังเป็นขยะ
-    if (/[A-Za-z]{3,}/.test(cl) || /\d{5,}/.test(cl)) nameParts.push(cl.replace(/\s*\(\s*/g, ' (').replace(/\s*\)/g, ')'));   // ชื่อ/เลขยาว
+    if (longNo) { const q1 = ln.replace(/[^0-9 ]/g, ' ').match(/\b\d{1,5}\b/g); if (q1 && !/[A-Za-z]{3,}/.test(ln)) { qty = parseInt(q1[q1.length - 1], 10) || 0; break; } continue; }   // หลังเลขยาว: ข้ามขยะ รอบรรทัดจำนวน
+    const cl = lsCleanName(ln);
+    const lm = cl.match(/\b\d{8,}\b/);
+    if (lm) { const rest = cl.slice(0, cl.indexOf(lm[0])).trim(); if (/[A-Za-z]{3,}/.test(rest)) core.push(rest); longNo = lm[0]; continue; }   // เลขยาว (เลขวัสดุ) = ท้ายชื่อ ส่วนที่ตามหลังเป็นขยะ
+    if (/[A-Za-z]{3,}/.test(cl) || /\d{5,}/.test(cl)) core.push(cl);   // ชื่อ
     else { const nums = ln.match(/\b\d{1,5}\b/g); if (nums) qty = parseInt(nums[nums.length - 1], 10) || 0; break; }   // บรรทัดจำนวน
   }
-  return { code, name: nameParts.join(' ').trim(), partNo: '', extraNo: '', qty };
+  const nameCore = core.join(' ').trim();
+  return { code, name: (nameCore + ' ' + longNo).trim(), nameCore, longNo, partNo: '', extraNo: '', qty };
 }
 async function lsOpen() {
   if (me.role !== 'admin') { showToast('เฉพาะแอดมิน', 'error'); return; }
@@ -4218,9 +4272,15 @@ async function lsLoop() {
           live.innerHTML = 'Part No.: <b>' + esc(p.code) + '</b><br>' + (p.name ? 'ชื่อ: <b>' + esc(p.name) + '</b>' : '') + (p.qty ? ' · จำนวน: <b>' + p.qty + '</b>' : '');
           // นับเฉพาะ "รหัส" ให้ตรงกัน 2 รอบติด (ชื่ออ่านเพี้ยนได้ระหว่างรอบ) แล้วเลือกชื่อที่อ่านซ้ำบ่อยสุดของรหัสนั้น
           if (p.code === lsLast) lsHits++; else { lsLast = p.code; lsHits = 1; lsVotes = {}; }
-          if (p.name) { lsVotes[p.name] = (lsVotes[p.name] || 0) + 1; let best = p.name; for (const k in lsVotes) if (lsVotes[k] > lsVotes[best]) best = k; lsLatest = Object.assign({}, p, { name: best }); }
+          // โหวตแยก "ชื่อ" กับ "เลขวัสดุ" ข้ามหลายรอบ: เอาที่อ่านซ้ำบ่อยสุด (ลดตัวอ่านเพี้ยนครั้งเดียว)
+          const vt = (map, key) => { if (!key) return ['', 0]; map[key] = (map[key] || 0) + 1; let b = key; for (const k in map) if (map[k] > map[b]) b = k; return [b, map[b]]; };
+          if (!lsVotes.n) { lsVotes.n = {}; lsVotes.l = {}; }
+          const hasParts = p.nameCore !== undefined;
+          const [bn, vn] = vt(lsVotes.n, hasParts ? p.nameCore : p.name), [bl, vl] = vt(lsVotes.l, p.longNo || '');
+          lsLatest = Object.assign({}, p, { name: hasParts ? (bn + ' ' + bl).trim() : bn });
+          lsStable = (!bn || vn >= 2) && (!bl || vl >= 2);
           if (_lsFromNotes && lsSkipCode && p.code === lsSkipCode) { live.innerHTML = '✓ จดแล้ว: <b>' + esc(p.code) + '</b><br>ขยับกล้องไปป้ายใบถัดไป (สแกนแล้ว ' + lsBatchN + ' ใบ)'; lsLast = null; lsHits = 0; }
-          else if (p.code && lsHits >= 2) { if (_lsFromNotes) { lsBatchAdd(Object.assign({}, lsLatest)); } else { lsUseNow(); return; } }   // เจอรหัสบนป้ายตรงกัน 2 รอบติด → เติมให้เลย (ป้ายที่ไม่มีรหัสให้กดปุ่ม "ใช้ค่าที่อ่านได้")
+          else if (p.code && lsHits >= 2 && (lsStable || lsHits >= 6)) { if (_lsFromNotes) { lsBatchAdd(Object.assign({}, lsLatest)); } else { lsUseNow(); return; } }   // เจอรหัสบนป้ายตรงกัน 2 รอบติด → เติมให้เลย (ป้ายที่ไม่มีรหัสให้กดปุ่ม "ใช้ค่าที่อ่านได้")
         } else { lsLast = null; lsHits = 0; live.textContent = 'ยังไม่เจอรหัสบนป้าย — ขยับให้ป้ายเต็มกรอบและไม่สะท้อนแสง'; }
       }
     } catch (e) { /* ข้ามรอบนี้ */ }
