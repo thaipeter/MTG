@@ -4231,8 +4231,11 @@ function lsUseNow() {
   lsClose(true);
   if (fromNotes) {
     if (navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
-    const r = ntAdd({ code: p.code, name: p.name, qty: p.qty || 1, unit: p.unit || '', photo: snap });
-    ntRender(); showToast(r && r.indexOf('มีรายการ') === 0 ? r : 'เพิ่ม "' + (p.name || p.code) + '" ลงโน้ตแล้ว — แตะรูปเพื่อตัดรูปของในถุง', r && r.indexOf('มีรายการ') === 0 ? 'error' : 'success');
+    const r = ntAdd({ code: p.code, name: p.name, qty: p.qty || 1, unit: p.unit || '' });
+    ntRender();
+    const nid = window._ntLastId;
+    if (r && r.indexOf('มีรายการ') === 0) { showToast(r, 'error'); return; }
+    Swal.fire({ icon: 'success', title: 'จดลงโน้ตแล้ว', html: '<div style="font-size:14px">' + esc(p.name || p.code) + '</div><div style="font-size:13px;color:#9ca3af;margin-top:6px">ถ่ายรูปของที่อยู่ในถุงต่อเลยไหม</div>', background: '#1e1e1e', color: '#fff', showCancelButton: true, confirmButtonText: '<i class="fas fa-camera"></i> ถ่ายรูปของในถุง', cancelButtonText: 'ไว้ทีหลัง', confirmButtonColor: '#10b981' }).then(x => { if (x.isConfirmed && nid) ntPhotoFor(nid); });
     return;
   }
   if (navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
@@ -4260,8 +4263,9 @@ function ntAdd(o) {
   if (!name && !code) return '';
   const ex = list.find(n => (code && n.code === code) || (name && n.name.toLowerCase() === name.toLowerCase()));
   if (ex) { if (!ex.photo && o.photo) { ex.photo = o.photo; ntSave(); } return 'มีรายการนี้ในโน้ตแล้ว (ไม่เพิ่มซ้ำ)'; }
-  list.unshift({ id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), code, name: name || code, qty: Number(o.qty) > 0 ? Number(o.qty) : 1, unit: String(o.unit || ''), photo: o.photo || '', done: false, ts: Date.now() });
-  return ntSave() ? 'เพิ่มลงโน้ตรายการแล้ว (แท็บ "โน้ต") — เข้าไปตัดรูปของในถุงได้' : '';
+  const nid = 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); window._ntLastId = nid;
+  list.unshift({ id: nid, code, name: name || code, qty: Number(o.qty) > 0 ? Number(o.qty) : 1, unit: String(o.unit || ''), photo: o.photo || '', done: false, ts: Date.now() });
+  return ntSave() ? 'เพิ่มลงโน้ตรายการแล้ว — ไปแท็บ "โน้ต" เพื่อถ่ายรูปของในถุง' : '';
 }
 function ntRender() {
   const list = ntLoad(), el = document.getElementById('ntList'); if (!el) return;
@@ -4376,7 +4380,7 @@ function lbApply(it) {
   if (it.unit) set('niUnit', it.unit);
   if (it.qty) set('niQty', String(it.qty));
   const notes = [];
-  { const _r = ntAdd({ code: labelCode, name: name, qty: it.qty || 1, unit: it.unit || '', photo: it.photo || window._lbPhoto || '' }); window._lbPhoto = ''; if (_r) notes.push(_r); }
+  { const _r = ntAdd({ code: labelCode, name: name, qty: it.qty || 1, unit: it.unit || '', photo: '' }); window._lbPhoto = ''; if (_r) notes.push(_r); }
   if (dup) notes.push('⚠ มีรายการคล้ายกันในระบบแล้ว: ' + dup.name + ' (' + dup.code + ') — ตรวจก่อนบันทึก');
   if (!labelCode) notes.push('ป้ายนี้ไม่มีรหัส — ตรวจชื่อและกรอก Part No. เอง');
   if (it.confidence === 'low') notes.push('AI ไม่มั่นใจบางตัวอักษร ตรวจรหัสและชื่อก่อนบันทึก');
