@@ -4500,21 +4500,41 @@ function ntPrefixFor(type, cat) {
   const keys = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]);
   return (keys[0] || def).replace(/-+$/, '');
 }
-async function ntImportOpen() {
+function ntPickCat(cur, cb) {   // เลือกหมวดหมู่แบบป๊อปอัพ (ปุ่มแตะ) แล้วส่งค่ากลับ
+  const cats = niCatList();
+  const chips = cats.map((c, i) => '<button type="button" class="ni-upload-btn" data-i="' + i + '" style="margin:4px;flex:0 0 auto;padding:10px 14px;font-size:14px;' + (c === cur ? 'border-color:#fbbf24;color:#fbbf24;background:rgba(251,191,36,.12)' : '') + '">' + esc(c) + '</button>').join('');
+  let picked = false;
+  Swal.fire({ title: 'เลือกหมวดหมู่', background: '#1e1e1e', color: '#fff', showConfirmButton: false, showCancelButton: true, cancelButtonText: 'กลับ',
+    html: '<div style="display:flex;flex-wrap:wrap;justify-content:center;max-height:55vh;overflow-y:auto">' + (chips || '<div style="color:#999;padding:12px">ยังไม่มีหมวดหมู่</div>') + '</div><button type="button" id="ntcNew" class="ni-upload-btn" style="width:100%;margin-top:10px;border-style:dashed"><i class="fas fa-plus"></i> สร้างหมวดหมู่ใหม่</button>',
+    didOpen: pop => {
+      pop.querySelectorAll('button[data-i]').forEach(b => b.addEventListener('click', () => { picked = true; Swal.close(); cb(cats[parseInt(b.dataset.i, 10)]); }));
+      pop.querySelector('#ntcNew').addEventListener('click', async () => {
+        picked = true;
+        const r = await Swal.fire({ title: 'ชื่อหมวดหมู่ใหม่', input: 'text', showCancelButton: true, confirmButtonText: 'ตกลง', cancelButtonText: 'ยกเลิก', background: '#1e1e1e', color: '#fff' });
+        const v = r.isConfirmed ? String(r.value || '').trim() : '';
+        cb(v || cur);
+      });
+    } }).then(() => { if (!picked) cb(cur); });
+}
+async function ntImportOpen(optIn) {
   if (ntImporting) return;
   const ids = Array.from(ntSelSet).filter(id => { const n = ntGet(id); return n && !n.done; });
   if (!ids.length) { showToast('ยังไม่ได้เลือกรายการ — ติ๊กช่องหน้ารายการ หรือกด "เลือกทั้งหมด"', 'error'); return; }
-  const cats = niCatList();
+  const o0 = Object.assign({ type: 'Items', cat: '', unit: 'ชิ้น', min: 0, loc: '', img: true }, optIn || {});
   const inp = 'width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font-size:15px;margin-top:4px;box-sizing:border-box';
+  const read = () => { const v = id => document.getElementById(id); return { type: v('ntiType').value, cat: o0.cat, unit: v('ntiUnit').value.trim() || 'ชิ้น', min: parseFloat(v('ntiMin').value) || 0, loc: v('ntiLoc').value.trim(), img: v('ntiImg').checked }; };
+  let goPick = false;
   const r = await Swal.fire({ title: 'นำเข้าคลัง ' + ids.length + ' รายการ', background: '#1e1e1e', color: '#fff', showCancelButton: true, confirmButtonText: 'ตรวจสอบและนำเข้า', cancelButtonText: 'ยกเลิก', confirmButtonColor: '#10b981',
     html: '<div style="text-align:left;font-size:13px">' +
-      '<label>ประเภท</label><select id="ntiType" style="' + inp + '"><option value="Items">อะไหล่ (Items)</option><option value="Tools">เครื่องมือ (Tools)</option></select>' +
-      '<div style="margin-top:10px"><label>หมวดหมู่ (ใช้กับทุกรายการที่เลือก)</label><input id="ntiCat" list="ntiCatList" placeholder="เลือกหรือพิมพ์หมวดใหม่" style="' + inp + '"><datalist id="ntiCatList">' + cats.map(c => '<option value="' + esc(c) + '">').join('') + '</datalist></div>' +
-      '<div style="display:flex;gap:8px;margin-top:10px"><div style="flex:1"><label>หน่วย (ถ้าป้ายไม่มี)</label><input id="ntiUnit" value="ชิ้น" style="' + inp + '"></div><div style="flex:1"><label>Min Stock</label><input id="ntiMin" type="number" min="0" value="0" style="' + inp + '"></div></div>' +
-      '<div style="margin-top:10px"><label>ตำแหน่งเก็บ (ไม่บังคับ)</label><input id="ntiLoc" style="' + inp + '"></div>' +
-      '<label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="ntiImg" checked style="width:20px;height:20px"> ใช้รูปของในถุงเป็นรูปสินค้า</label>' +
+      '<label>ประเภท</label><select id="ntiType" style="' + inp + '"><option value="Items"' + (o0.type === 'Items' ? ' selected' : '') + '>อะไหล่ (Items)</option><option value="Tools"' + (o0.type === 'Tools' ? ' selected' : '') + '>เครื่องมือ (Tools)</option></select>' +
+      '<div style="margin-top:10px"><label>หมวดหมู่ (ใช้กับทุกรายการที่เลือก)</label><div id="ntiCatBtn" style="' + inp + ';display:flex;justify-content:space-between;align-items:center;cursor:pointer;' + (o0.cat ? 'color:#fbbf24;font-weight:700' : 'color:#9ca3af') + '"><span>' + (o0.cat ? esc(o0.cat) : 'แตะเพื่อเลือกหมวดหมู่') + '</span><i class="fas fa-chevron-down"></i></div></div>' +
+      '<div style="display:flex;gap:8px;margin-top:10px"><div style="flex:1"><label>หน่วย (ถ้าป้ายไม่มี)</label><input id="ntiUnit" value="' + esc(o0.unit) + '" style="' + inp + '"></div><div style="flex:1"><label>Min Stock</label><input id="ntiMin" type="number" min="0" value="' + o0.min + '" style="' + inp + '"></div></div>' +
+      '<div style="margin-top:10px"><label>ตำแหน่งเก็บ (ไม่บังคับ)</label><input id="ntiLoc" value="' + esc(o0.loc) + '" style="' + inp + '"></div>' +
+      '<label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="ntiImg"' + (o0.img ? ' checked' : '') + ' style="width:20px;height:20px"> ใช้รูปของในถุงเป็นรูปสินค้า</label>' +
       '<div style="margin-top:8px;color:#9ca3af">รหัสสินค้าสร้างให้ตามหมวดหมู่ · รหัสบนป้ายจะเก็บไว้ในช่อง Part No. (ถ้าเป็นเครื่องมือจะใช้รหัสบนป้ายเป็นรหัสสินค้า)</div></div>',
-    preConfirm: () => { const v = id => document.getElementById(id); const cat = v('ntiCat').value.trim(); if (!cat) { Swal.showValidationMessage('กรุณาเลือกหรือพิมพ์หมวดหมู่'); return false; } return { type: v('ntiType').value, cat, unit: v('ntiUnit').value.trim() || 'ชิ้น', min: parseFloat(v('ntiMin').value) || 0, loc: v('ntiLoc').value.trim(), img: v('ntiImg').checked }; } });
+    didOpen: pop => { pop.querySelector('#ntiCatBtn').addEventListener('click', () => { goPick = true; Object.assign(o0, read()); Swal.close(); }); },
+    preConfirm: () => { const o = read(); if (!o.cat) { Swal.showValidationMessage('กรุณาเลือกหมวดหมู่'); return false; } return o; } });
+  if (goPick) { ntPickCat(o0.cat, cat => { o0.cat = cat; ntImportOpen(o0); }); return; }
   if (!r.isConfirmed) return;
   ntImportRun(ids, r.value);
 }
