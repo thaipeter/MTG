@@ -2942,7 +2942,7 @@ function switchTab(tab) {
   if (tab === 'newitem') niInit();
   if (tab === 'partreq') prInit();
   if (tab === 'stocktake') stLoad();
-  if (tab === 'notes') ntRender();
+  if (tab === 'notes') { ntRender(); ntRefresh(); }
   // บันทึก tab ล่าสุดเพื่อ restore ถ้าหน้า reload
   try { sessionStorage.setItem('lastTab', tab); } catch(e) {}
 }
@@ -4215,7 +4215,8 @@ async function lsLoop() {
           // นับเฉพาะ "รหัส" ให้ตรงกัน 2 รอบติด (ชื่ออ่านเพี้ยนได้ระหว่างรอบ) แล้วเลือกชื่อที่อ่านซ้ำบ่อยสุดของรหัสนั้น
           if (p.code === lsLast) lsHits++; else { lsLast = p.code; lsHits = 1; lsVotes = {}; }
           if (p.name) { lsVotes[p.name] = (lsVotes[p.name] || 0) + 1; let best = p.name; for (const k in lsVotes) if (lsVotes[k] > lsVotes[best]) best = k; lsLatest = Object.assign({}, p, { name: best }); }
-          if (p.code && lsHits >= 2) { lsUseNow(); return; }   // เจอรหัสบนป้ายตรงกัน 2 รอบติด → เติมให้เลย (ป้ายที่ไม่มีรหัสให้กดปุ่ม "ใช้ค่าที่อ่านได้")
+          if (_lsFromNotes && lsSkipCode && p.code === lsSkipCode) { live.innerHTML = '✓ จดแล้ว: <b>' + esc(p.code) + '</b><br>ขยับกล้องไปป้ายใบถัดไป (สแกนแล้ว ' + lsBatchN + ' ใบ)'; lsLast = null; lsHits = 0; }
+          else if (p.code && lsHits >= 2) { if (_lsFromNotes) { lsBatchAdd(Object.assign({}, lsLatest)); } else { lsUseNow(); return; } }   // เจอรหัสบนป้ายตรงกัน 2 รอบติด → เติมให้เลย (ป้ายที่ไม่มีรหัสให้กดปุ่ม "ใช้ค่าที่อ่านได้")
         } else { lsLast = null; lsHits = 0; live.textContent = 'ยังไม่เจอรหัสบนป้าย — ขยับให้ป้ายเต็มกรอบและไม่สะท้อนแสง'; }
       }
     } catch (e) { /* ข้ามรอบนี้ */ }
@@ -4233,24 +4234,27 @@ function lsSnapshot() {
     return c.toDataURL('image/jpeg', 0.7);
   } catch (e) { return ''; }
 }
+function lsBatchAdd(p) {
+  if (navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
+  lsSkipCode = p.code; lsLast = null; lsHits = 0; lsVotes = {}; lsLatest = null; lsSetUse(false);
+  const live = document.getElementById('lsLive');
+  ntAdd({ code: p.code, name: p.name, qty: p.qty || 1, unit: p.unit || '' }, r => {
+    if (r && !r.duplicate) lsBatchN++;
+    if (document.getElementById('lsOverlay').style.display === 'none') return;
+    live.innerHTML = (r && r.duplicate ? '• มีในโน้ตแล้ว: ' : '✓ จดแล้ว: ') + '<b>' + esc(p.name || p.code) + '</b><br>ขยับกล้องไปป้ายใบถัดไป (สแกนแล้ว ' + lsBatchN + ' ใบ) · กด ✕ เมื่อเสร็จ';
+  });
+}
 function lsUseNow() {
   const p = lsLatest; if (!p) return;
-  const snap = lsSnapshot(), fromNotes = _lsFromNotes;
+  if (_lsFromNotes) { lsBatchAdd(Object.assign({}, p)); return; }
+  const snap = lsSnapshot();
   lsClose(true);
-  if (fromNotes) {
-    if (navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
-    const r = ntAdd({ code: p.code, name: p.name, qty: p.qty || 1, unit: p.unit || '' });
-    ntRender();
-    const nid = window._ntLastId;
-    if (r && r.indexOf('มีรายการ') === 0) { showToast(r, 'error'); return; }
-    Swal.fire({ icon: 'success', title: 'จดลงโน้ตแล้ว', html: '<div style="font-size:14px">' + esc(p.name || p.code) + '</div><div style="font-size:13px;color:#9ca3af;margin-top:6px">ถ่ายรูปของที่อยู่ในถุงต่อเลยไหม</div>', background: '#1e1e1e', color: '#fff', showCancelButton: true, confirmButtonText: '<i class="fas fa-camera"></i> ถ่ายรูปของในถุง', cancelButtonText: 'ไว้ทีหลัง', confirmButtonColor: '#10b981' }).then(x => { if (x.isConfirmed && nid) ntPhotoFor(nid); });
-    return;
-  }
   if (navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
   lbApply({ code: p.code, name: p.name, partNo: '', extraNo: '', qty: p.qty, unit: p.unit || '', photo: snap, confidence: 'medium', note: p.qty ? 'ตรวจ "จำนวน" และ "หน่วย" อีกครั้ง (อ่านภาษาไทยบนป้ายไม่ได้)' : 'กรอกจำนวนและหน่วยเอง' });
 }
 function lsClose(silent) {
-  _lsFromNotes = false;
+  const wasBatch = _lsFromNotes && lsBatchN > 0; _lsFromNotes = false;
+  if (wasBatch) setTimeout(() => { ntRender(); showToast('จดลงโน้ต ' + lsBatchN + ' ใบ — แตะช่องรูปเพื่อถ่ายรูปของในถุง', 'success'); }, 300);
   lsRunning = false; clearTimeout(lsTimer); lsBusy = false;
   if (lsStream) { lsStream.getTracks().forEach(t => t.stop()); lsStream = null; }
   const v = document.getElementById('lsVideo'); if (v) v.srcObject = null;
@@ -4259,69 +4263,99 @@ function lsClose(silent) {
 }
 window.addEventListener('resize', () => { if (document.getElementById('lsOverlay').style.display !== 'none') lsLayout(); });
 /* ══ ถ่ายป้ายให้ AI อ่านรหัส + ชื่อ แล้วเติมลงฟอร์มรายการใหม่ (แอดมิน) ══ */
-/* ══ โน้ตรายการ: เก็บรายชื่อที่สแกน + รูปของในถุง (เก็บในเครื่องนี้) ══ */
-let _lsFromNotes = false;
-function ntScan() { _lsFromNotes = true; lsOpen(); }
-let ntItems = null, ntPhotoId = null, ntCropId = null, ntDrag = null, ntRect = null;
-function ntKey() { return 'qrNotes_' + (me.uid || 'x'); }
-function ntLoad() { if (ntItems) return ntItems; try { ntItems = JSON.parse(localStorage.getItem(ntKey()) || '[]'); } catch (e) { ntItems = []; } return ntItems; }
-function ntSave() { try { localStorage.setItem(ntKey(), JSON.stringify(ntItems || [])); return true; } catch (e) { showToast('พื้นที่เก็บเต็ม ลองลบรายการเก่าหรือรูปบางส่วน', 'error'); return false; } }
-function ntAdd(o) {
-  const list = ntLoad(), name = String(o.name || '').trim(), code = String(o.code || '').trim().toUpperCase();
-  if (!name && !code) return '';
-  const ex = list.find(n => (code && n.code === code) || (name && n.name.toLowerCase() === name.toLowerCase()));
-  if (ex) { if (!ex.photo && o.photo) { ex.photo = o.photo; ntSave(); } return 'มีรายการนี้ในโน้ตแล้ว (ไม่เพิ่มซ้ำ)'; }
-  const nid = 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); window._ntLastId = nid;
-  list.unshift({ id: nid, code, name: name || code, qty: Number(o.qty) > 0 ? Number(o.qty) : 1, unit: String(o.unit || ''), photo: o.photo || '', done: false, ts: Date.now() });
-  return ntSave() ? 'เพิ่มลงโน้ตรายการแล้ว — ไปแท็บ "โน้ต" เพื่อถ่ายรูปของในถุง' : '';
+/* ══ โน้ตรายการ: รายชื่อที่สแกน + รูปของในถุง (เก็บบนเซิร์ฟเวอร์ แอดมินทุกคนเห็นร่วมกัน) ══ */
+let _lsFromNotes = false, lsSkipCode = '', lsBatchN = 0;
+function ntScan() { _lsFromNotes = true; lsSkipCode = ''; lsBatchN = 0; lsOpen(); }
+let ntItems = [], ntLoaded = false, ntPhotoId = null, ntCropId = null, ntDrag = null, ntRect = null, ntBusy = false;
+function ntErr(e) { showToast('โน้ต: ' + (e || 'ผิดพลาด'), 'error'); }
+function ntRefresh() {
+  callGAS('webNotesList', [], res => { ntItems = (res && res.notes) || []; ntLoaded = true; ntRender(); ntMigrate(); }, e => { ntRender(); ntErr(e); });
 }
+// ย้ายโน้ตเก่าที่เคยเก็บในเครื่อง (ถ้ามี) ขึ้นเซิร์ฟเวอร์ครั้งเดียว
+function ntMigrate() {
+  const key = 'qrNotes_' + (me.uid || 'x'); let old = [];
+  try { old = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) {}
+  if (!old.length || ntBusy) return;
+  ntBusy = true;
+  (async () => {
+    for (const n of old) {
+      await new Promise(r => callGAS('webNotesAdd', [{ code: n.code, name: n.name, qty: n.qty, unit: n.unit, photo: n.photo && n.photo.indexOf('data:') === 0 ? { base64: n.photo.split(',')[1], mimeType: 'image/jpeg' } : null }], () => r(), () => r()));
+    }
+    try { localStorage.removeItem(key); } catch (e) {}
+    ntBusy = false; ntRefresh();
+  })();
+}
+function ntAdd(o, cb) {
+  const name = String(o.name || '').trim(), code = String(o.code || '').trim();
+  if (!name && !code) { if (cb) cb(null); return; }
+  callGAS('webNotesAdd', [{ code, name, qty: o.qty || 1, unit: o.unit || '' }], res => {
+    const n = res && res.note;
+    if (n && !res.duplicate) ntItems.unshift(n);
+    if (document.getElementById('contentNotes').style.display !== 'none') ntRender();
+    if (cb) cb(res);
+  }, e => { ntErr(e); if (cb) cb(null); });
+}
+function ntGet(id) { return ntItems.find(n => n.id === id); }
 function ntRender() {
-  const list = ntLoad(), el = document.getElementById('ntList'); if (!el) return;
+  const list = ntItems, el = document.getElementById('ntList'); if (!el) return;
   const left = list.filter(n => !n.done).length;
   document.getElementById('ntCount').textContent = list.length ? 'ทั้งหมด ' + list.length + ' รายการ · ยังไม่เสร็จ ' + left : '';
-  if (!list.length) { el.innerHTML = '<div class="empty-state"><i class="fas fa-note-sticky"></i><p>ยังไม่มีรายการ<br>กด "สแกนป้าย" ระบบจะเก็บชื่อและรูปไว้ที่นี่</p></div>'; return; }
+  if (!list.length) { el.innerHTML = '<div class="empty-state"><i class="fas fa-note-sticky"></i><p>' + (ntLoaded ? 'ยังไม่มีรายการ<br>กด "สแกนป้าย" ระบบจะเก็บชื่อและรูปไว้ที่นี่' : 'กำลังโหลด...') + '</p></div>'; return; }
   el.innerHTML = list.map(n => {
     const t = new Date(n.ts), ts = t.getDate() + '/' + (t.getMonth() + 1) + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+    const ph = n._tmp || n.photo;
     return '<div class="nt-card' + (n.done ? ' done' : '') + '">' +
-      '<div class="nt-ph' + (n.photo ? ' has' : '') + '" onclick="ntPhotoMenu(\'' + n.id + '\')">' + (n.photo ? '<img src="' + n.photo + '">' : '<i class="fas fa-camera"></i>') + '</div>' +
+      '<div class="nt-ph' + (ph ? ' has' : '') + '" onclick="ntPhotoMenu(\'' + n.id + '\')">' + (ph ? '<img src="' + ph + '">' : '<i class="fas fa-camera"></i>') + '</div>' +
       '<div class="nt-main"><div class="nt-name" onclick="ntRename(\'' + n.id + '\')">' + esc(n.name) + '</div>' +
-      '<div class="nt-sub">' + esc(n.code || 'ไม่มีรหัส') + ' · ' + ts + '</div>' +
+      '<div class="nt-sub">' + esc(n.code || 'ไม่มีรหัส') + ' · ' + ts + (n.by ? ' · ' + esc(n.by) : '') + '</div>' +
       '<div class="nt-qty"><button onclick="ntQty(\'' + n.id + '\',-1)">−</button><b style="color:#fff;min-width:24px;text-align:center">' + n.qty + '</b><button onclick="ntQty(\'' + n.id + '\',1)">+</button> ' + esc(n.unit) + '</div></div>' +
       '<div class="nt-act"><button class="ok" onclick="ntToggle(\'' + n.id + '\')"><i class="fas fa-check"></i></button><button class="del" onclick="ntDel(\'' + n.id + '\')"><i class="fas fa-trash"></i></button></div></div>';
   }).join('');
 }
-function ntGet(id) { return ntLoad().find(n => n.id === id); }
-function ntQty(id, d) { const n = ntGet(id); if (!n) return; n.qty = Math.max(1, n.qty + d); ntSave(); ntRender(); }
-function ntToggle(id) { const n = ntGet(id); if (!n) return; n.done = !n.done; ntSave(); ntRender(); }
-function ntDel(id) { const n = ntGet(id); if (!n || !confirm('ลบ "' + n.name + '" ออกจากโน้ต?')) return; ntItems = ntLoad().filter(x => x.id !== id); ntSave(); ntRender(); }
-function ntClearDone() { const c = ntLoad().filter(n => n.done).length; if (!c) { showToast('ยังไม่มีรายการที่ติ๊กเสร็จ', 'error'); return; } if (!confirm('ลบรายการที่ติ๊กเสร็จแล้ว ' + c + ' รายการ?')) return; ntItems = ntLoad().filter(n => !n.done); ntSave(); ntRender(); }
-function ntRename(id) { const n = ntGet(id); if (!n) return; const v = prompt('แก้ชื่อรายการ', n.name); if (v && v.trim()) { n.name = v.trim(); ntSave(); ntRender(); } }
-function ntManual() { const v = prompt('ชื่อรายการที่จะจด'); if (!v || !v.trim()) return; const r = ntAdd({ name: v.trim(), qty: 1 }); ntRender(); if (r && r.indexOf('มีรายการ') === 0) showToast(r, 'error'); }
+let _ntQtyTimer = {};
+function ntQty(id, d) { const n = ntGet(id); if (!n) return; n.qty = Math.max(1, n.qty + d); ntRender(); clearTimeout(_ntQtyTimer[id]); _ntQtyTimer[id] = setTimeout(() => callGAS('webNotesUpdate', [{ id, qty: n.qty }], () => {}, ntErr), 500); }
+function ntToggle(id) { const n = ntGet(id); if (!n) return; n.done = !n.done; ntRender(); callGAS('webNotesUpdate', [{ id, done: n.done }], () => {}, e => { n.done = !n.done; ntRender(); ntErr(e); }); }
+function ntDel(id) { const n = ntGet(id); if (!n || !confirm('ลบ "' + n.name + '" ออกจากโน้ต?')) return; callGAS('webNotesDelete', [{ id }], () => { ntItems = ntItems.filter(x => x.id !== id); ntRender(); }, ntErr); }
+function ntClearDone() { const c = ntItems.filter(n => n.done).length; if (!c) { showToast('ยังไม่มีรายการที่ติ๊กเสร็จ', 'error'); return; } if (!confirm('ลบรายการที่ติ๊กเสร็จแล้ว ' + c + ' รายการ?')) return; callGAS('webNotesClearDone', [], () => { ntItems = ntItems.filter(n => !n.done); ntRender(); }, ntErr); }
+function ntRename(id) { const n = ntGet(id); if (!n) return; const v = prompt('แก้ชื่อรายการ', n.name); if (v && v.trim() && v.trim() !== n.name) { const old = n.name; n.name = v.trim(); ntRender(); callGAS('webNotesUpdate', [{ id, name: n.name }], () => {}, e => { n.name = old; ntRender(); ntErr(e); }); } }
+function ntManual() { const v = prompt('ชื่อรายการที่จะจด'); if (!v || !v.trim()) return; ntAdd({ name: v.trim(), qty: 1 }, r => { if (r && r.duplicate) showToast('มีรายการนี้ในโน้ตแล้ว', 'error'); }); }
 function ntPhotoMenu(id) {
-  const n = ntGet(id); if (!n) return;
+  const n = ntGet(id); if (!n) return; const ph = n._tmp || n.photo;
   Swal.fire({ title: esc(n.name), background: '#1e1e1e', color: '#fff', showConfirmButton: false, showCancelButton: true, cancelButtonText: 'ปิด',
-    html: (n.photo ? '<img src="' + n.photo + '" style="max-width:100%;max-height:40vh;border-radius:10px;margin-bottom:10px"><br><button class="ni-upload-btn" style="width:100%;margin:4px 0;border-color:#34d399;color:#34d399" onclick="Swal.close();ntCropOpen(\'' + id + '\')"><i class="fas fa-crop-simple"></i> ตัดรูป (เก็บเฉพาะของในถุง)</button>' : '') +
-      '<button class="ni-upload-btn" style="width:100%;margin:4px 0" onclick="Swal.close();ntPhotoFor(\'' + id + '\')"><i class="fas fa-camera"></i> ' + (n.photo ? 'ถ่ายรูปใหม่' : 'ถ่ายรูปของในถุง') + '</button>' +
-      (n.photo ? '<button class="ni-upload-btn" style="width:100%;margin:4px 0;color:var(--red)" onclick="Swal.close();ntDelPhoto(\'' + id + '\')"><i class="fas fa-trash"></i> ลบรูป</button>' : '') });
+    html: (ph ? '<img src="' + ph + '" style="max-width:100%;max-height:40vh;border-radius:10px;margin-bottom:10px"><br><button class="ni-upload-btn" style="width:100%;margin:4px 0;border-color:#34d399;color:#34d399" onclick="Swal.close();ntCropOpen(\'' + id + '\')"><i class="fas fa-crop-simple"></i> ตัดรูป (เก็บเฉพาะของในถุง)</button>' : '') +
+      '<button class="ni-upload-btn" style="width:100%;margin:4px 0" onclick="Swal.close();ntPhotoFor(\'' + id + '\')"><i class="fas fa-camera"></i> ' + (ph ? 'ถ่ายรูปใหม่' : 'ถ่ายรูปของในถุง') + '</button>' +
+      (ph ? '<button class="ni-upload-btn" style="width:100%;margin:4px 0;color:var(--red)" onclick="Swal.close();ntDelPhoto(\'' + id + '\')"><i class="fas fa-trash"></i> ลบรูป</button>' : '') });
 }
-function ntDelPhoto(id) { const n = ntGet(id); if (n) { n.photo = ''; ntSave(); ntRender(); } }
+function ntDelPhoto(id) { callGAS('webNotesDeletePhoto', [{ id }], () => { const n = ntGet(id); if (n) { n.photo = ''; n._tmp = ''; ntRender(); } }, ntErr); }
 function ntPhotoFor(id) { ntPhotoId = id; document.getElementById('ntFile').click(); }
+function ntUpload(id, dataUrl, done) {
+  const n = ntGet(id); if (!n) return;
+  n._tmp = dataUrl; ntRender();
+  callGAS('webNotesSetPhoto', [{ id, base64: dataUrl.split(',')[1], mimeType: 'image/jpeg' }], res => { n.photo = (res && res.photo) || n.photo; n._tmp = ''; ntRender(); if (done) done(); }, e => { ntErr('อัปโหลดรูปไม่สำเร็จ ' + (e || '')); });
+}
 function ntPhotoPicked(inp) {
   const f = inp.files && inp.files[0]; inp.value = ''; if (!f || !ntPhotoId) return;
   const id = ntPhotoId, fr = new FileReader();
   fr.onload = e => { const img = new Image(); img.onload = () => {
-    const k = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    const k = Math.min(1, 1000 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    const n = ntGet(id); if (n) { n.photo = c.toDataURL('image/jpeg', 0.7); ntSave(); ntRender(); ntCropOpen(id); }
+    const du = c.toDataURL('image/jpeg', 0.75), n = ntGet(id); if (!n) return;
+    n._tmp = du; ntRender(); ntCropOpen(id);   // ตัดรูปจากรูปที่เพิ่งถ่าย แล้วค่อยอัปโหลดครั้งเดียว
   }; img.onerror = () => showToast('เปิดรูปไม่ได้', 'error'); img.src = e.target.result; };
   fr.readAsDataURL(f);
 }
 function ntCropOpen(id) {
-  const n = ntGet(id); if (!n || !n.photo) return;
+  const n = ntGet(id); const src = n && (n._tmp || n.photo); if (!src) return;
   ntCropId = id; ntRect = null; document.getElementById('ntSel').style.display = 'none';
-  document.getElementById('ntCropImg').src = n.photo; document.getElementById('ntCrop').style.display = 'flex';
+  const im = document.getElementById('ntCropImg');
+  if (src.indexOf('http') === 0) { im.crossOrigin = 'anonymous'; im.src = src + (src.indexOf('?') < 0 ? '?c=' : '&c=') + Date.now(); } else { im.removeAttribute('crossorigin'); im.src = src; }
+  document.getElementById('ntCrop').style.display = 'flex';
 }
-function ntCropClose() { document.getElementById('ntCrop').style.display = 'none'; ntCropId = null; }
+function ntCropClose() {
+  document.getElementById('ntCrop').style.display = 'none';
+  const n = ntGet(ntCropId); if (n && n._tmp) { ntUpload(n.id, n._tmp); }   // ยกเลิกหลังถ่ายใหม่ → เก็บรูปเต็มที่ถ่ายไว้
+  ntCropId = null;
+}
 (function () {
   const st = () => document.getElementById('ntStage'), im = () => document.getElementById('ntCropImg'), sel = () => document.getElementById('ntSel');
   const pt = e => { const r = im().getBoundingClientRect(); return { x: Math.min(Math.max(e.clientX - r.left, 0), r.width), y: Math.min(Math.max(e.clientY - r.top, 0), r.height) }; };
@@ -4331,11 +4365,13 @@ function ntCropClose() { document.getElementById('ntCrop').style.display = 'none
 })();
 function ntCropApply(whole) {
   const n = ntGet(ntCropId), im = document.getElementById('ntCropImg'); if (!n) { ntCropClose(); return; }
-  if (whole || !ntRect || ntRect.w < 20 || ntRect.h < 20) { if (!whole) { showToast('ลากนิ้วคลุมส่วนที่ต้องการก่อน', 'error'); return; } ntCropClose(); return; }
+  if (whole) { document.getElementById('ntCrop').style.display = 'none'; const id = n.id; ntCropId = null; if (n._tmp) ntUpload(id, n._tmp); return; }
+  if (!ntRect || ntRect.w < 20 || ntRect.h < 20) { showToast('ลากนิ้วคลุมส่วนที่ต้องการก่อน', 'error'); return; }
   const r = im.getBoundingClientRect(), k = im.naturalWidth / r.width, c = document.createElement('canvas');
   c.width = Math.round(ntRect.w * k); c.height = Math.round(ntRect.h * k);
-  c.getContext('2d').drawImage(im, ntRect.x * k, ntRect.y * k, ntRect.w * k, ntRect.h * k, 0, 0, c.width, c.height);
-  n.photo = c.toDataURL('image/jpeg', 0.8); ntSave(); ntCropClose(); ntRender(); showToast('บันทึกรูปที่ตัดแล้ว', 'success');
+  let du; try { c.getContext('2d').drawImage(im, ntRect.x * k, ntRect.y * k, ntRect.w * k, ntRect.h * k, 0, 0, c.width, c.height); du = c.toDataURL('image/jpeg', 0.8); } catch (e) { showToast('ตัดรูปนี้ไม่ได้ ลองถ่ายรูปใหม่', 'error'); return; }
+  const id = n.id; document.getElementById('ntCrop').style.display = 'none'; ntCropId = null;
+  ntUpload(id, du, () => showToast('บันทึกรูปที่ตัดแล้ว', 'success'));
 }
 function lbOpen() {
   if (me.role !== 'admin') { showToast('เฉพาะแอดมิน', 'error'); return; }
@@ -4388,7 +4424,7 @@ function lbApply(it) {
   if (it.unit) set('niUnit', it.unit);
   if (it.qty) set('niQty', String(it.qty));
   const notes = [];
-  { const _r = ntAdd({ code: labelCode, name: name, qty: it.qty || 1, unit: it.unit || '', photo: '' }); window._lbPhoto = ''; if (_r) notes.push(_r); }
+  if (name || labelCode) { ntAdd({ code: labelCode, name: name, qty: it.qty || 1, unit: it.unit || '' }); window._lbPhoto = ''; notes.push('จดลงโน้ตรายการให้แล้ว — ไปแท็บ "โน้ต" เพื่อถ่ายรูปของในถุง'); }
   if (dup) notes.push('⚠ มีรายการคล้ายกันในระบบแล้ว: ' + dup.name + ' (' + dup.code + ') — ตรวจก่อนบันทึก');
   if (!labelCode) notes.push('ป้ายนี้ไม่มีรหัส — ตรวจชื่อและกรอก Part No. เอง');
   if (it.confidence === 'low') notes.push('AI ไม่มั่นใจบางตัวอักษร ตรวจรหัสและชื่อก่อนบันทึก');
@@ -5076,7 +5112,8 @@ function handleQR(code) {
 // GAS_URL ถูกตั้งค่ากลางไว้ที่ตัวแปร __GAS_URL__ ด้านบนของไฟล์แล้ว (ไม่ต้องแก้ตรงนี้)
 const GAS_URL = (typeof __GAS_URL__ !== 'undefined') ? __GAS_URL__ : '';
 const _PART_REQ_FNS = ['webSubmitPartRequest', 'webGetMyPartRequests', 'webListPartRequests', 'webUpdatePartRequest'];
-function _gasUrlFor(fn, base) { return _PART_REQ_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/part-request') : (fn === 'webReadLabelPhoto' ? String(base).replace(/\/api$/, '/label-read') : base); }
+const _NOTES_FNS = ['webNotesList', 'webNotesAdd', 'webNotesUpdate', 'webNotesDelete', 'webNotesSetPhoto', 'webNotesDeletePhoto', 'webNotesClearDone'];
+function _gasUrlFor(fn, base) { if (_NOTES_FNS.indexOf(fn) !== -1) return String(base).replace(/\/api$/, '/notes-api'); return _PART_REQ_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/part-request') : (fn === 'webReadLabelPhoto' ? String(base).replace(/\/api$/, '/label-read') : base); }
 
 
 // 🆕 ═══════════════════════════════════════════════════
