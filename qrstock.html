@@ -4247,12 +4247,17 @@ function lsBatchAdd(p) {
   if (navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
   lsSkipCode = p.code; lsLast = null; lsHits = 0; lsVotes = {}; lsLatest = null; lsSetUse(false);
   lsPause();
+  const inv = ntInvMatch(p.code, p.name);
   ntAdd({ code: p.code, name: p.name, qty: p.qty || 1, unit: p.unit || '' }, r => {
     if (!r) { Swal.fire({ icon: 'error', title: 'จดลงโน้ตไม่สำเร็จ', text: 'ตรวจอินเทอร์เน็ตแล้วลองใหม่', background: '#1e1e1e', color: '#fff' }).then(() => lsBatchEnd()); return; }
-    if (r.duplicate) { showToast('มีในโน้ตแล้ว: ' + (p.name || p.code), 'error'); setTimeout(lsOpen, 600); return; }
-    lsBatchN++;
+    const dup = !!r.duplicate;
+    if (!dup) lsBatchN++;
     const nid = r.note && r.note.id;
-    Swal.fire({ icon: 'success', title: 'จดแล้ว (' + lsBatchN + ')', html: '<div style="font-size:14px">' + esc(p.name || p.code) + '</div><div style="font-size:13px;color:#9ca3af;margin-top:6px">ถ่ายรูปของที่อยู่ในถุงต่อเลย</div>', background: '#1e1e1e', color: '#fff',
+    let info = '<div style="font-size:14px">' + esc(p.name || p.code) + '</div><div style="font-size:12px;color:#9ca3af;font-family:monospace">' + esc(p.code) + '</div>';
+    if (dup) info += '<div style="font-size:13px;color:#fbbf24;margin-top:8px">⚠ รหัสนี้เคยจดในโน้ตไว้แล้ว' + (r.note && r.note.by ? ' (โดย ' + esc(r.note.by) + ')' : '') + ' — ไม่เพิ่มซ้ำ</div>';
+    if (inv) info += '<div style="font-size:13px;color:#fbbf24;margin-top:8px">⚠ มีในคลังอยู่แล้ว: ' + esc(inv.name) + ' (' + esc(inv.code) + ') คงเหลือ ' + esc(inv.stock) + ' ' + esc(inv.unit || '') + '</div>';
+    info += '<div style="font-size:13px;color:#9ca3af;margin-top:8px">' + (dup ? 'ถ่ายรูปของในถุงใหม่แทนรูปเดิมไหม' : 'ถ่ายรูปของที่อยู่ในถุงต่อเลย') + '</div>';
+    Swal.fire({ icon: (dup || inv) ? 'warning' : 'success', title: dup ? 'เคยจดแล้ว' : 'จดแล้ว (' + lsBatchN + ')', html: info, background: '#1e1e1e', color: '#fff',
       allowOutsideClick: false, showDenyButton: true, showCancelButton: true,
       confirmButtonText: '<i class="fas fa-camera"></i> ถ่ายรูปของในถุง', denyButtonText: 'ข้าม → ใบต่อไป', cancelButtonText: 'เสร็จ', confirmButtonColor: '#10b981', denyButtonColor: '#475569' }).then(x => {
       if (x.isConfirmed && nid) { ntResume = true; ntPhotoFor(nid); }
@@ -4260,6 +4265,10 @@ function lsBatchAdd(p) {
       else { lsBatchEnd(); }
     });
   });
+}
+function ntInvMatch(code, name) {
+  const c = String(code || '').toUpperCase(), n = String(name || '').trim().toLowerCase();
+  return (allData.items || []).concat(allData.tools || []).find(i => (c && (String(i.partNo || '').toUpperCase() === c || String(i.code || '').toUpperCase() === c)) || (n && String(i.name || '').trim().toLowerCase() === n)) || null;
 }
 function lsUseNow() {
   const p = lsLatest; if (!p) return;
