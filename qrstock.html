@@ -1252,6 +1252,14 @@ body{display:flex;flex-direction:column}
     <button class="ni-upload-btn" style="flex:1" onclick="ntManual()"><i class="fas fa-plus"></i> เพิ่มเอง</button>
     <button class="ni-upload-btn" style="flex:1" onclick="ntClearDone()"><i class="fas fa-broom"></i> ล้างที่ติ๊กแล้ว</button>
   </div>
+  <div style="display:flex;gap:8px;padding:8px 16px 0">
+    <button class="ni-upload-btn" id="ntSelBtn" style="flex:1" onclick="ntToggleSel()"><i class="fas fa-list-check"></i> เลือกหลายรายการ / นำเข้าคลัง</button>
+  </div>
+  <div id="ntSelBar" style="display:none;gap:8px;padding:8px 16px 0;align-items:center">
+    <button class="ni-upload-btn" style="flex:1" onclick="ntSelAll()">เลือกทั้งหมด</button>
+    <button class="ni-upload-btn" style="flex:1" onclick="ntSelNone()">ล้างที่เลือก</button>
+    <button id="ntImpBtn" style="flex:1.6;padding:12px 6px;border:none;border-radius:12px;background:#10b981;color:#04210f;font-family:'Sarabun',sans-serif;font-size:14px;font-weight:800;cursor:pointer" onclick="ntImportOpen()">นำเข้าคลัง (0)</button>
+  </div>
   <div style="padding:8px 16px 0;font-size:12px;color:var(--text3)" id="ntCount"></div>
   <div style="flex:1;overflow-y:auto;padding:10px 16px 90px" id="ntList"></div>
   <input type="file" id="ntFile" accept="image/*" capture="environment" style="display:none" onchange="ntPhotoPicked(this)">
@@ -4389,15 +4397,17 @@ function ntGet(id) { return ntItems.find(n => n.id === id); }
 function ntRender() {
   const list = ntItems, el = document.getElementById('ntList'); if (!el) return;
   const left = list.filter(n => !n.done).length;
+  const ib = document.getElementById('ntImpBtn'); if (ib) ib.textContent = 'นำเข้าคลัง (' + ntSelSet.size + ')';
   document.getElementById('ntCount').textContent = list.length ? 'ทั้งหมด ' + list.length + ' รายการ · ยังไม่เสร็จ ' + left : '';
   if (!list.length) { el.innerHTML = '<div class="empty-state"><i class="fas fa-note-sticky"></i><p>' + (ntLoaded ? 'ยังไม่มีรายการ<br>กด "สแกนป้าย" ระบบจะเก็บชื่อและรูปไว้ที่นี่' : 'กำลังโหลด...') + '</p></div>'; return; }
   el.innerHTML = list.map(n => {
     const t = new Date(n.ts), ts = t.getDate() + '/' + (t.getMonth() + 1) + ' ' + String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
     const ph = n._tmp || n.photo;
-    return '<div class="nt-card' + (n.done ? ' done' : '') + '">' +
+    const chk = ntSelMode ? '<input type="checkbox" ' + (n.done ? 'disabled ' : '') + (ntSelSet.has(n.id) ? 'checked ' : '') + 'onchange="ntSelOne(\'' + n.id + '\',this.checked)" style="width:24px;height:24px;flex-shrink:0;accent-color:#10b981">' : '';
+    return '<div class="nt-card' + (n.done ? ' done' : '') + '">' + chk +
       '<div class="nt-ph' + (ph ? ' has' : '') + '" onclick="ntPhotoMenu(\'' + n.id + '\')">' + (ph ? '<img src="' + ph + '">' : '<i class="fas fa-camera"></i>') + '</div>' +
       '<div class="nt-main"><div class="nt-name" onclick="ntRename(\'' + n.id + '\')">' + esc(n.name) + '</div>' +
-      '<div class="nt-sub">' + esc(n.code || 'ไม่มีรหัส') + ' · ' + ts + (n.by ? ' · ' + esc(n.by) : '') + '</div>' +
+      '<div class="nt-sub">' + esc(n.code || 'ไม่มีรหัส') + ' · ' + ts + (n.by ? ' · ' + esc(n.by) : '') + '</div>' + (n.imported ? '<div style="font-size:12px;color:#34d399;margin-top:2px">✓ เพิ่มเข้าคลังแล้วเป็น ' + esc(n.imported) + '</div>' : '') +
       '<div class="nt-qty"><button onclick="ntQty(\'' + n.id + '\',-1)">−</button><input type="number" inputmode="decimal" min="1" step="any" value="' + n.qty + '" onfocus="this.select()" onchange="ntSetQty(\'' + n.id + '\',this.value)" style="width:70px;height:28px;text-align:center;font-weight:700;font-size:14px;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:8px"><button onclick="ntQty(\'' + n.id + '\',1)">+</button> ' + esc(n.unit) + '</div></div>' +
       '<div class="nt-act"><button class="ok" onclick="ntToggle(\'' + n.id + '\')"><i class="fas fa-check"></i></button><button class="del" onclick="ntDel(\'' + n.id + '\')"><i class="fas fa-trash"></i></button></div></div>';
   }).join('');
@@ -4466,6 +4476,106 @@ function ntCropApply(whole) {
   let du; try { c.getContext('2d').drawImage(im, ntRect.x * k, ntRect.y * k, ntRect.w * k, ntRect.h * k, 0, 0, c.width, c.height); du = c.toDataURL('image/jpeg', 0.8); } catch (e) { showToast('ตัดรูปนี้ไม่ได้ ลองถ่ายรูปใหม่', 'error'); return; }
   const id = n.id; document.getElementById('ntCrop').style.display = 'none'; ntCropId = null; ntAfterPhoto();
   ntUpload(id, du, () => showToast('บันทึกรูปที่ตัดแล้ว', 'success'));
+}
+
+/* ══ นำเข้าโน้ตเข้าคลังทีละหลายรายการ (เลือกหมวดหมู่ครั้งเดียวทั้งชุด) ══ */
+let ntSelMode = false; const ntSelSet = new Set(); let ntImporting = false;
+function ntToggleSel() {
+  ntSelMode = !ntSelMode; ntSelSet.clear();
+  document.getElementById('ntSelBar').style.display = ntSelMode ? 'flex' : 'none';
+  document.getElementById('ntSelBtn').innerHTML = ntSelMode ? '<i class="fas fa-xmark"></i> ออกจากโหมดเลือก' : '<i class="fas fa-list-check"></i> เลือกหลายรายการ / นำเข้าคลัง';
+  ntRender();
+}
+function ntSelOne(id, on) { if (on) ntSelSet.add(id); else ntSelSet.delete(id); const b = document.getElementById('ntImpBtn'); if (b) b.textContent = 'นำเข้าคลัง (' + ntSelSet.size + ')'; }
+function ntSelAll() { ntItems.forEach(n => { if (!n.done) ntSelSet.add(n.id); }); ntRender(); }
+function ntSelNone() { ntSelSet.clear(); ntRender(); }
+function ntPrefixFor(type, cat) {
+  const s = allData.settings || {}, def = type === 'Tools' ? (s.prefixTool || 'TL') : (s.prefixItem || 'IT');
+  if (s.categories) for (const p of s.categories.split(',')) { const str = p.trim(), ci = str.indexOf(':'); if (ci > 0 && str.slice(0, ci).trim().toLowerCase() === cat.trim().toLowerCase() && str.slice(ci + 1).trim()) return str.slice(ci + 1).trim().toUpperCase().replace(/-+$/, ''); }
+  const cnt = {};
+  ((type === 'Tools' ? allData.tools : allData.items) || []).filter(i => String(i.category || '').trim().toLowerCase() === cat.trim().toLowerCase()).forEach(i => { const m = String(i.code || '').toUpperCase().trim().match(/^([A-Z]+(?:-[A-Z]+)*)-\d+$/); if (m) cnt[m[1]] = (cnt[m[1]] || 0) + 1; });
+  const keys = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]);
+  return (keys[0] || def).replace(/-+$/, '');
+}
+async function ntImportOpen() {
+  if (ntImporting) return;
+  const ids = Array.from(ntSelSet).filter(id => { const n = ntGet(id); return n && !n.done; });
+  if (!ids.length) { showToast('ยังไม่ได้เลือกรายการ — ติ๊กช่องหน้ารายการ หรือกด "เลือกทั้งหมด"', 'error'); return; }
+  const cats = niCatList();
+  const inp = 'width:100%;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font-size:15px;margin-top:4px;box-sizing:border-box';
+  const r = await Swal.fire({ title: 'นำเข้าคลัง ' + ids.length + ' รายการ', background: '#1e1e1e', color: '#fff', showCancelButton: true, confirmButtonText: 'ตรวจสอบและนำเข้า', cancelButtonText: 'ยกเลิก', confirmButtonColor: '#10b981',
+    html: '<div style="text-align:left;font-size:13px">' +
+      '<label>ประเภท</label><select id="ntiType" style="' + inp + '"><option value="Items">อะไหล่ (Items)</option><option value="Tools">เครื่องมือ (Tools)</option></select>' +
+      '<div style="margin-top:10px"><label>หมวดหมู่ (ใช้กับทุกรายการที่เลือก)</label><input id="ntiCat" list="ntiCatList" placeholder="เลือกหรือพิมพ์หมวดใหม่" style="' + inp + '"><datalist id="ntiCatList">' + cats.map(c => '<option value="' + esc(c) + '">').join('') + '</datalist></div>' +
+      '<div style="display:flex;gap:8px;margin-top:10px"><div style="flex:1"><label>หน่วย (ถ้าป้ายไม่มี)</label><input id="ntiUnit" value="ชิ้น" style="' + inp + '"></div><div style="flex:1"><label>Min Stock</label><input id="ntiMin" type="number" min="0" value="0" style="' + inp + '"></div></div>' +
+      '<div style="margin-top:10px"><label>ตำแหน่งเก็บ (ไม่บังคับ)</label><input id="ntiLoc" style="' + inp + '"></div>' +
+      '<label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="ntiImg" checked style="width:20px;height:20px"> ใช้รูปของในถุงเป็นรูปสินค้า</label>' +
+      '<div style="margin-top:8px;color:#9ca3af">รหัสสินค้าสร้างให้ตามหมวดหมู่ · รหัสบนป้ายจะเก็บไว้ในช่อง Part No. (ถ้าเป็นเครื่องมือจะใช้รหัสบนป้ายเป็นรหัสสินค้า)</div></div>',
+    preConfirm: () => { const v = id => document.getElementById(id); const cat = v('ntiCat').value.trim(); if (!cat) { Swal.showValidationMessage('กรุณาเลือกหรือพิมพ์หมวดหมู่'); return false; } return { type: v('ntiType').value, cat, unit: v('ntiUnit').value.trim() || 'ชิ้น', min: parseFloat(v('ntiMin').value) || 0, loc: v('ntiLoc').value.trim(), img: v('ntiImg').checked }; } });
+  if (!r.isConfirmed) return;
+  ntImportRun(ids, r.value);
+}
+async function ntImportRun(ids, o) {
+  ntImporting = true;
+  const prog = t => { const el = document.getElementById('ntiProg'); if (el) el.innerHTML = t; };
+  Swal.fire({ title: 'กำลังนำเข้า...', html: '<div id="ntiProg" style="font-size:14px">เตรียมข้อมูล...</div>', background: '#1e1e1e', color: '#fff', allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false, didOpen: () => Swal.showLoading() });
+  try {
+    await new Promise(res => callGAS('getInventoryData', [], d => { if (d) allData = d; res(); }, () => res()));   // ข้อมูลคลังล่าสุด (กันซ้ำ)
+    const isTool = o.type === 'Tools', all = (allData.items || []).concat(allData.tools || []);
+    const haveName = new Set(all.map(i => String(i.name || '').trim().toLowerCase())), haveCode = new Set(all.map(i => String(i.code || '').toUpperCase())), havePart = new Set(all.map(i => String(i.partNo || '').toUpperCase()).filter(Boolean));
+    const rows = [], skipped = [], seenName = new Set(), seenCode = new Set();
+    for (const id of ids) {
+      const n = ntGet(id); if (!n) continue;
+      const nm = String(n.name || '').trim(), key = nm.toLowerCase(), lc = String(n.code || '').toUpperCase();
+      if (!nm) { skipped.push(nm + ' (ไม่มีชื่อ)'); continue; }
+      if (haveName.has(key) || seenName.has(key)) { skipped.push(nm + ' (ชื่อซ้ำ)'); continue; }
+      if (lc && !isTool && (havePart.has(lc) || haveCode.has(lc))) { skipped.push(nm + ' (รหัส ' + lc + ' มีในคลังแล้ว)'); continue; }
+      seenName.add(key);
+      let code = '';
+      if (isTool && /^[A-Z]{1,4}(-\d+)+$/.test(lc) && !haveCode.has(lc) && !seenCode.has(lc)) { code = lc; seenCode.add(lc); }
+      rows.push({ id, n, code, qty: Math.max(1, Number(n.qty) || 1), unit: n.unit || o.unit });
+    }
+    if (!rows.length) { ntImporting = false; Swal.fire({ icon: 'info', title: 'ไม่มีรายการให้นำเข้า', html: 'ทุกรายการซ้ำกับของที่มีในคลังแล้ว<br><small>' + skipped.slice(0, 8).map(esc).join('<br>') + '</small>', background: '#1e1e1e', color: '#fff' }); return; }
+    // ออกรหัสต่อเนื่องในหมวดเดียวกัน (ขอเลขถัดไปจากเซิร์ฟเวอร์ครั้งเดียว)
+    prog('ออกรหัสสินค้า...');
+    const prefix = ntPrefixFor(o.type, o.cat); let cur = null;
+    if (rows.some(r => !r.code)) {
+      const res = await tvCall('webGetNextCode', [{ prefix }]);
+      const m = String(res.nextCode).match(/^(.*?)(\d+)$/);
+      cur = { head: m ? m[1] : prefix + '-', num: m ? parseInt(m[2], 10) : 1, len: m ? m[2].length : 3 };
+    }
+    rows.forEach(r => { if (!r.code) { r.code = cur.head + String(cur.num).padStart(cur.len, '0'); cur.num++; } });
+    // สร้างรายการเป็นชุดละ 25
+    let done = 0; const added = [];
+    for (let i = 0; i < rows.length; i += 25) {
+      const chunk = rows.slice(i, i + 25);
+      prog('บันทึกเข้าคลัง ' + Math.min(i + 25, rows.length) + '/' + rows.length + '...');
+      const payload = chunk.map(r => ({ type: o.type, category: o.cat, code: r.code, name: r.n.name, unit: r.unit, min: o.min, qty: r.qty, price: '', location: o.loc, partNo: isTool ? '' : (r.n.code || ''), remark: 'นำเข้าจากโน้ตสแกนป้าย', user: me.name, userId: me.uid }));
+      await tvCall('webAddNewItems', [payload]);
+      done += chunk.length; added.push(...chunk);
+      await tvCall('webNotesMarkImported', [{ items: chunk.map(r => ({ id: r.id, code: r.code })) }]);
+      chunk.forEach(r => { r.n.done = true; r.n.imported = r.code; ntSelSet.delete(r.id); });
+    }
+    // รูปสินค้า (ทีละรายการ ถ้ารูปไหนไม่ขึ้นไม่กระทบรายการ)
+    let imgFail = 0, imgN = 0; const withImg = o.img ? added.filter(r => r.n.photo) : [];
+    for (const r of withImg) {
+      imgN++; prog('อัปโหลดรูป ' + imgN + '/' + withImg.length + '...');
+      try {
+        const blob = await (await fetch(r.n.photo)).blob();
+        const b64 = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.onerror = rej; fr.readAsDataURL(blob); });
+        await tvCall('webSaveItemImage', [{ code: r.code, type: isTool ? 'tool' : 'item', base64: b64, mimeType: blob.type || 'image/jpeg', userName: me.name, userId: me.uid }]);
+      } catch (e) { imgFail++; }
+    }
+    callGAS('getInventoryData', [], d => { if (d) allData = d; }, null);
+    ntImporting = false; ntRender();
+    Swal.fire({ icon: (skipped.length || imgFail) ? 'warning' : 'success', title: 'นำเข้าแล้ว ' + done + ' รายการ', background: '#1e1e1e', color: '#fff',
+      html: '<div style="font-size:14px">หมวด: ' + esc(o.cat) + '<br>รหัสที่ได้: ' + esc(rows[0].code) + (rows.length > 1 ? ' ถึง ' + esc(rows[rows.length - 1].code) : '') + '</div>' +
+        (skipped.length ? '<div style="margin-top:8px;font-size:13px;color:#fbbf24">ข้าม ' + skipped.length + ' รายการ (ยังอยู่ในโน้ต):<br>' + skipped.slice(0, 8).map(esc).join('<br>') + (skipped.length > 8 ? '<br>…' : '') + '</div>' : '') +
+        (imgFail ? '<div style="margin-top:8px;font-size:13px;color:#fbbf24">รูป ' + imgFail + ' รายการอัปโหลดไม่สำเร็จ (เพิ่มรูปทีหลังได้ในหน้าสินค้า)</div>' : '') });
+  } catch (e) {
+    ntImporting = false; ntRefresh();
+    Swal.fire({ icon: 'error', title: 'นำเข้าไม่สำเร็จ', text: String(e && e.message || e) + ' — รายการที่นำเข้าไปแล้วถูกติ๊กเสร็จให้ ที่เหลือยังอยู่ในโน้ต เลือกแล้วลองใหม่ได้', background: '#1e1e1e', color: '#fff' });
+  }
 }
 function lbOpen() {
   if (me.role !== 'admin') { showToast('เฉพาะแอดมิน', 'error'); return; }
@@ -5206,7 +5316,7 @@ function handleQR(code) {
 // GAS_URL ถูกตั้งค่ากลางไว้ที่ตัวแปร __GAS_URL__ ด้านบนของไฟล์แล้ว (ไม่ต้องแก้ตรงนี้)
 const GAS_URL = (typeof __GAS_URL__ !== 'undefined') ? __GAS_URL__ : '';
 const _PART_REQ_FNS = ['webSubmitPartRequest', 'webGetMyPartRequests', 'webListPartRequests', 'webUpdatePartRequest'];
-const _NOTES_FNS = ['webNotesList', 'webNotesAdd', 'webNotesUpdate', 'webNotesDelete', 'webNotesSetPhoto', 'webNotesDeletePhoto', 'webNotesClearDone'];
+const _NOTES_FNS = ['webNotesList', 'webNotesAdd', 'webNotesUpdate', 'webNotesDelete', 'webNotesSetPhoto', 'webNotesDeletePhoto', 'webNotesClearDone', 'webNotesMarkImported'];
 function _gasUrlFor(fn, base) { if (_NOTES_FNS.indexOf(fn) !== -1) return String(base).replace(/\/api$/, '/notes-api'); return _PART_REQ_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/part-request') : (fn === 'webReadLabelPhoto' ? String(base).replace(/\/api$/, '/label-read') : base); }
 
 
