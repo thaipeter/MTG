@@ -4398,12 +4398,13 @@ function ntRender() {
       '<div class="nt-ph' + (ph ? ' has' : '') + '" onclick="ntPhotoMenu(\'' + n.id + '\')">' + (ph ? '<img src="' + ph + '">' : '<i class="fas fa-camera"></i>') + '</div>' +
       '<div class="nt-main"><div class="nt-name" onclick="ntRename(\'' + n.id + '\')">' + esc(n.name) + '</div>' +
       '<div class="nt-sub">' + esc(n.code || 'ไม่มีรหัส') + ' · ' + ts + (n.by ? ' · ' + esc(n.by) : '') + '</div>' +
-      '<div class="nt-qty"><button onclick="ntQty(\'' + n.id + '\',-1)">−</button><b style="color:#fff;min-width:24px;text-align:center">' + n.qty + '</b><button onclick="ntQty(\'' + n.id + '\',1)">+</button> ' + esc(n.unit) + '</div></div>' +
+      '<div class="nt-qty"><button onclick="ntQty(\'' + n.id + '\',-1)">−</button><input type="number" inputmode="decimal" min="1" step="any" value="' + n.qty + '" onfocus="this.select()" onchange="ntSetQty(\'' + n.id + '\',this.value)" style="width:70px;height:28px;text-align:center;font-weight:700;font-size:14px;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:8px"><button onclick="ntQty(\'' + n.id + '\',1)">+</button> ' + esc(n.unit) + '</div></div>' +
       '<div class="nt-act"><button class="ok" onclick="ntToggle(\'' + n.id + '\')"><i class="fas fa-check"></i></button><button class="del" onclick="ntDel(\'' + n.id + '\')"><i class="fas fa-trash"></i></button></div></div>';
   }).join('');
 }
 let _ntQtyTimer = {};
 function ntQty(id, d) { const n = ntGet(id); if (!n) return; n.qty = Math.max(1, n.qty + d); ntRender(); clearTimeout(_ntQtyTimer[id]); _ntQtyTimer[id] = setTimeout(() => callGAS('webNotesUpdate', [{ id, qty: n.qty }], () => {}, ntErr), 500); }
+function ntSetQty(id, v) { const n = ntGet(id); if (!n) return; const q = parseFloat(v); if (!isFinite(q) || q <= 0) { ntRender(); showToast('จำนวนต้องมากกว่า 0', 'error'); return; } n.qty = q; ntRender(); callGAS('webNotesUpdate', [{ id, qty: q }], () => {}, ntErr); }
 function ntToggle(id) { const n = ntGet(id); if (!n) return; n.done = !n.done; ntRender(); callGAS('webNotesUpdate', [{ id, done: n.done }], () => {}, e => { n.done = !n.done; ntRender(); ntErr(e); }); }
 function ntDel(id) { const n = ntGet(id); if (!n || !confirm('ลบ "' + n.name + '" ออกจากโน้ต?')) return; callGAS('webNotesDelete', [{ id }], () => { ntItems = ntItems.filter(x => x.id !== id); ntRender(); }, ntErr); }
 function ntClearDone() { const c = ntItems.filter(n => n.done).length; if (!c) { showToast('ยังไม่มีรายการที่ติ๊กเสร็จ', 'error'); return; } if (!confirm('ลบรายการที่ติ๊กเสร็จแล้ว ' + c + ' รายการ?')) return; callGAS('webNotesClearDone', [], () => { ntItems = ntItems.filter(n => !n.done); ntRender(); }, ntErr); }
