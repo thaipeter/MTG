@@ -1258,11 +1258,10 @@ body{display:flex;flex-direction:column}
 </div>
 <div id="ntCrop" style="display:none;position:fixed;top:0;left:0;right:0;height:100dvh;z-index:970;background:#000;flex-direction:column">
   <div style="padding:max(10px,env(safe-area-inset-top)) 12px 8px;display:flex;flex-direction:column;gap:8px">
-    <div style="color:#fff;font-size:13px;text-align:center">ลากนิ้วคลุมส่วนที่ต้องการเก็บ (ของที่อยู่ในถุง) แล้วกด "ตัดรูป"</div>
-    <div style="display:flex;gap:8px">
-      <button class="ni-upload-btn" style="flex:1" onclick="ntCropClose()">ยกเลิก</button>
-      <button class="ni-upload-btn" style="flex:1" onclick="ntCropApply(true)">ใช้ทั้งรูป</button>
-      <button class="ni-upload-btn" style="flex:1.4;border-color:#34d399;background:rgba(52,211,153,.2);color:#34d399;font-weight:700" onclick="ntCropApply(false)"><i class="fas fa-crop-simple"></i> ตัดรูป</button>
+    <div id="ntMsg" style="color:#fff;font-size:13px;text-align:center">ลากนิ้วคลุมเฉพาะของในถุง (หรือไม่ลากก็ได้) แล้วกดปุ่มเขียว "บันทึก"</div>
+    <div style="display:flex;gap:8px;touch-action:manipulation">
+      <button type="button" class="ni-upload-btn" style="flex:1;padding:14px 6px" onclick="ntCropClose()">ยกเลิก</button>
+      <button type="button" id="ntSaveBtn" style="flex:2.4;padding:14px 6px;border:none;border-radius:12px;background:#10b981;color:#04210f;font-family:'Sarabun',sans-serif;font-size:16px;font-weight:800;cursor:pointer" onclick="ntCropSave()">✓ บันทึกรูป (ทั้งรูป)</button>
     </div>
   </div>
   <div style="flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0 8px 8px">
@@ -4371,9 +4370,11 @@ function ntPhotoPicked(inp) {
   }; img.onerror = () => showToast('เปิดรูปไม่ได้', 'error'); img.src = e.target.result; };
   fr.readAsDataURL(f);
 }
+function ntCropSave() { const ok = ntRect && ntRect.w >= 20 && ntRect.h >= 20; document.getElementById('ntMsg').textContent = 'กำลังบันทึก...'; ntCropApply(!ok); }
 function ntCropOpen(id) {
   const n = ntGet(id); const src = n && (n._tmp || n.photo); if (!src) return;
   ntCropId = id; ntRect = null; document.getElementById('ntSel').style.display = 'none';
+  document.getElementById('ntSaveBtn').textContent = '✓ บันทึกรูป (ทั้งรูป)'; document.getElementById('ntMsg').textContent = 'ลากนิ้วคลุมเฉพาะของในถุง (หรือไม่ลากก็ได้) แล้วกดปุ่มเขียว "บันทึก"';
   const im = document.getElementById('ntCropImg');
   if (src.indexOf('http') === 0) { im.crossOrigin = 'anonymous'; im.src = src + (src.indexOf('?') < 0 ? '?c=' : '&c=') + Date.now(); } else { im.removeAttribute('crossorigin'); im.src = src; }
   document.getElementById('ntCrop').style.display = 'flex';
@@ -4387,7 +4388,7 @@ function ntCropClose() {
   const st = () => document.getElementById('ntStage'), im = () => document.getElementById('ntCropImg'), sel = () => document.getElementById('ntSel');
   const pt = e => { const r = im().getBoundingClientRect(); return { x: Math.min(Math.max(e.clientX - r.left, 0), r.width), y: Math.min(Math.max(e.clientY - r.top, 0), r.height) }; };
   document.addEventListener('pointerdown', e => { if (!st() || !st().contains(e.target)) return; ntDrag = pt(e); ntRect = null; sel().style.display = 'none'; try { st().setPointerCapture(e.pointerId); } catch (x) {} });
-  document.addEventListener('pointermove', e => { if (!ntDrag) return; const p = pt(e), x = Math.min(ntDrag.x, p.x), y = Math.min(ntDrag.y, p.y), w = Math.abs(p.x - ntDrag.x), h = Math.abs(p.y - ntDrag.y); ntRect = { x, y, w, h }; const s = sel(); s.style.display = 'block'; s.style.left = x + 'px'; s.style.top = y + 'px'; s.style.width = w + 'px'; s.style.height = h + 'px'; });
+  document.addEventListener('pointermove', e => { if (!ntDrag) return; const p = pt(e), x = Math.min(ntDrag.x, p.x), y = Math.min(ntDrag.y, p.y), w = Math.abs(p.x - ntDrag.x), h = Math.abs(p.y - ntDrag.y); ntRect = { x, y, w, h }; const sb = document.getElementById('ntSaveBtn'); if (sb) sb.textContent = (w > 20 && h > 20) ? '✓ บันทึก (ตัดตามกรอบ)' : '✓ บันทึกรูป (ทั้งรูป)'; const s = sel(); s.style.display = 'block'; s.style.left = x + 'px'; s.style.top = y + 'px'; s.style.width = w + 'px'; s.style.height = h + 'px'; });
   document.addEventListener('pointerup', () => { ntDrag = null; });
 })();
 function ntCropApply(whole) {
