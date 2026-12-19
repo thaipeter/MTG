@@ -4222,7 +4222,7 @@ async function lsLoop() {
     } catch (e) { /* ข้ามรอบนี้ */ }
     lsBusy = false;
   }
-  lsTimer = setTimeout(lsLoop, 350);
+  if (lsRunning) lsTimer = setTimeout(lsLoop, 350);
 }
 function lsSetUse(on) { const b = document.getElementById('lsUseBtn'); if (b) { b.disabled = !on; b.style.opacity = on ? '1' : '.5'; } }
 function lsSnapshot() {
@@ -4234,14 +4234,31 @@ function lsSnapshot() {
     return c.toDataURL('image/jpeg', 0.7);
   } catch (e) { return ''; }
 }
+function lsPause() {   // พักกล้องสแกนไว้ก่อน (เก็บสถานะชุดสแกนและตัวอ่านไว้) เพื่อไปถ่ายรูปของในถุง
+  lsRunning = false; clearTimeout(lsTimer); lsBusy = false;
+  if (lsStream) { lsStream.getTracks().forEach(t => t.stop()); lsStream = null; }
+  const v = document.getElementById('lsVideo'); if (v) v.srcObject = null;
+  document.getElementById('lsOverlay').style.display = 'none';
+}
+let ntResume = false;
+function ntAfterPhoto() { if (ntResume) { ntResume = false; setTimeout(lsOpen, 300); } }
+function lsBatchEnd() { _lsFromNotes = false; ntResume = false; ntRender(); showToast(lsBatchN ? 'จดลงโน้ต ' + lsBatchN + ' ใบแล้ว' : 'ปิดการสแกน', 'success'); }
 function lsBatchAdd(p) {
   if (navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
   lsSkipCode = p.code; lsLast = null; lsHits = 0; lsVotes = {}; lsLatest = null; lsSetUse(false);
-  const live = document.getElementById('lsLive');
+  lsPause();
   ntAdd({ code: p.code, name: p.name, qty: p.qty || 1, unit: p.unit || '' }, r => {
-    if (r && !r.duplicate) lsBatchN++;
-    if (document.getElementById('lsOverlay').style.display === 'none') return;
-    live.innerHTML = (r && r.duplicate ? '• มีในโน้ตแล้ว: ' : '✓ จดแล้ว: ') + '<b>' + esc(p.name || p.code) + '</b><br>ขยับกล้องไปป้ายใบถัดไป (สแกนแล้ว ' + lsBatchN + ' ใบ) · กด ✕ เมื่อเสร็จ';
+    if (!r) { Swal.fire({ icon: 'error', title: 'จดลงโน้ตไม่สำเร็จ', text: 'ตรวจอินเทอร์เน็ตแล้วลองใหม่', background: '#1e1e1e', color: '#fff' }).then(() => lsBatchEnd()); return; }
+    if (r.duplicate) { showToast('มีในโน้ตแล้ว: ' + (p.name || p.code), 'error'); setTimeout(lsOpen, 600); return; }
+    lsBatchN++;
+    const nid = r.note && r.note.id;
+    Swal.fire({ icon: 'success', title: 'จดแล้ว (' + lsBatchN + ')', html: '<div style="font-size:14px">' + esc(p.name || p.code) + '</div><div style="font-size:13px;color:#9ca3af;margin-top:6px">ถ่ายรูปของที่อยู่ในถุงต่อเลย</div>', background: '#1e1e1e', color: '#fff',
+      allowOutsideClick: false, showDenyButton: true, showCancelButton: true,
+      confirmButtonText: '<i class="fas fa-camera"></i> ถ่ายรูปของในถุง', denyButtonText: 'ข้าม → ใบต่อไป', cancelButtonText: 'เสร็จ', confirmButtonColor: '#10b981', denyButtonColor: '#475569' }).then(x => {
+      if (x.isConfirmed && nid) { ntResume = true; ntPhotoFor(nid); }
+      else if (x.isDenied) { lsOpen(); }
+      else { lsBatchEnd(); }
+    });
   });
 }
 function lsUseNow() {
@@ -4328,6 +4345,7 @@ function ntPhotoMenu(id) {
 }
 function ntDelPhoto(id) { callGAS('webNotesDeletePhoto', [{ id }], () => { const n = ntGet(id); if (n) { n.photo = ''; n._tmp = ''; ntRender(); } }, ntErr); }
 function ntPhotoFor(id) { ntPhotoId = id; document.getElementById('ntFile').click(); }
+document.getElementById('ntFile').addEventListener('cancel', () => ntAfterPhoto());
 function ntUpload(id, dataUrl, done) {
   const n = ntGet(id); if (!n) return;
   n._tmp = dataUrl; ntRender();
@@ -4352,7 +4370,7 @@ function ntCropOpen(id) {
   document.getElementById('ntCrop').style.display = 'flex';
 }
 function ntCropClose() {
-  document.getElementById('ntCrop').style.display = 'none';
+  document.getElementById('ntCrop').style.display = 'none'; ntAfterPhoto();
   const n = ntGet(ntCropId); if (n && n._tmp) { ntUpload(n.id, n._tmp); }   // ยกเลิกหลังถ่ายใหม่ → เก็บรูปเต็มที่ถ่ายไว้
   ntCropId = null;
 }
@@ -4365,12 +4383,12 @@ function ntCropClose() {
 })();
 function ntCropApply(whole) {
   const n = ntGet(ntCropId), im = document.getElementById('ntCropImg'); if (!n) { ntCropClose(); return; }
-  if (whole) { document.getElementById('ntCrop').style.display = 'none'; const id = n.id; ntCropId = null; if (n._tmp) ntUpload(id, n._tmp); return; }
+  if (whole) { document.getElementById('ntCrop').style.display = 'none'; const id = n.id; ntCropId = null; if (n._tmp) ntUpload(id, n._tmp); ntAfterPhoto(); return; }
   if (!ntRect || ntRect.w < 20 || ntRect.h < 20) { showToast('ลากนิ้วคลุมส่วนที่ต้องการก่อน', 'error'); return; }
   const r = im.getBoundingClientRect(), k = im.naturalWidth / r.width, c = document.createElement('canvas');
   c.width = Math.round(ntRect.w * k); c.height = Math.round(ntRect.h * k);
   let du; try { c.getContext('2d').drawImage(im, ntRect.x * k, ntRect.y * k, ntRect.w * k, ntRect.h * k, 0, 0, c.width, c.height); du = c.toDataURL('image/jpeg', 0.8); } catch (e) { showToast('ตัดรูปนี้ไม่ได้ ลองถ่ายรูปใหม่', 'error'); return; }
-  const id = n.id; document.getElementById('ntCrop').style.display = 'none'; ntCropId = null;
+  const id = n.id; document.getElementById('ntCrop').style.display = 'none'; ntCropId = null; ntAfterPhoto();
   ntUpload(id, du, () => showToast('บันทึกรูปที่ตัดแล้ว', 'success'));
 }
 function lbOpen() {
