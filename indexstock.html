@@ -9855,12 +9855,27 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
         var _br = { rows: [], file: '', filter: 'all', running: false, modal: null };
         function _brNorm(s) { return String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9\u0e00-\u0e7f]+/g, ''); }
         function _brSim(a, b) {
-            a = _brNorm(a); b = _brNorm(b); if (!a || !b) return 0; if (a === b) return 1;
-            if (a.length >= 4 && b.length >= 4 && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0)) return 0.9;
-            const bg = s => { const m = {}; for (let i = 0; i < s.length - 1; i++) m[s.substr(i, 2)] = 1; return m; };
-            const x = bg(a), y = bg(b); let inter = 0, ux = 0, uy = 0;
-            for (const k in x) { ux++; if (y[k]) inter++; } for (const k in y) uy++;
-            const un = ux + uy - inter; return un ? inter / un : 0;
+            const A = _brNorm(a), B = _brNorm(b); if (!A || !B) return 0; if (A === B) return 1;
+            let sc;
+            if (A.length >= 4 && B.length >= 4 && (A.indexOf(B) >= 0 || B.indexOf(A) >= 0)) sc = 0.9;
+            else {
+                const bg = t => { const m = {}; for (let i = 0; i < t.length - 1; i++) m[t.substr(i, 2)] = 1; return m; };
+                const x = bg(A), y = bg(B); let inter = 0, ux = 0, uy = 0;
+                for (const k in x) { ux++; if (y[k]) inter++; } for (const k in y) uy++;
+                const un = ux + uy - inter; sc = un ? inter / un : 0;
+            }
+            // ตัวเลขในชื่อต่างกัน (เช่น Washer 10 กับ Washer 12) = คนละรายการ ลดคะแนน
+            const dg = t => (String(t).match(/\d+(?:\.\d+)?/g) || []).sort().join(',');
+            if (dg(a) !== dg(b)) sc *= 0.6;
+            return sc;
+        }
+        // หารายการที่น่าจะเป็นตัวเดียวกัน พร้อมเหตุผลและคะแนน
+        function _brFind(sku, sap, name, all, byPart, exclude) {
+            const res = {};
+            const add = (it, why, sc) => { if (exclude && it.code === exclude) return; const r = res[it.code] || (res[it.code] = { it, why: [], score: 0 }); r.why.push(why); r.score = Math.max(r.score, sc); };
+            if (sap) (byPart[sap.toUpperCase()] || []).forEach(it => add(it, 'SAP CODE = Part No. ตรงกัน', 1));
+            if (name) all.forEach(it => { const s = _brSim(name, it.name); if (s >= 0.6) add(it, s >= 0.99 ? 'ชื่อเหมือนกัน (ไม่นับเว้นวรรค/ตัวพิมพ์)' : 'ชื่อคล้ายกัน ' + Math.round(s * 100) + '%', s); });
+            return Object.keys(res).map(k => res[k]).sort((p, q) => q.score - p.score).slice(0, 5);
         }
         function brOpen() {
             if (!document.getElementById('brModal')) {
@@ -9913,7 +9928,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                 const row = aoa[r] || []; const sku = g(row, 'sku'), sap = g(row, 'sap'), name = g(row, 'name'), unit = g(row, 'unit');
                 if (!sku && !sap && !name) continue;
                 const qtyRaw = g(row, 'qty'), qty = parseFloat(qtyRaw.replace(/,/g, ''));
-                const o = { line: r + 1, sku, sap, name, unit, qty, cands: [], pick: '', notes: [], status: '', on: false };
+                const o = { line: r + 1, sku, sap, name, unit, qty, cands: [], info: {}, pick: '', notes: [], status: '', on: false };
                 if (!(qty > 0) || !Number.isInteger(qty)) { o.status = 'bad'; o.notes.push('จำนวนไม่ถูกต้อง: "' + qtyRaw + '" (ต้องเป็นจำนวนเต็มมากกว่า 0)'); rows.push(o); continue; }
                 const a = sku ? byCode[sku.toUpperCase()] : null;
                 const b = sap ? (byPart[sap.toUpperCase()] || []) : [];
@@ -9921,13 +9936,16 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                     o.cands.push(a);
                     const ap = String(a.partNo || '').trim();
                     if (sap && ap && ap.toUpperCase() !== sap.toUpperCase()) o.notes.push('SAP CODE ในไฟล์ (' + sap + ') ไม่ตรงกับ Part No. ในระบบ (' + ap + ')');
-                    const other = b.filter(x => x.code !== a.code); if (other.length) o.notes.push('SAP CODE นี้ไปตรงกับรายการอื่นด้วย: ' + other.map(x => x.code).join(', ')), other.forEach(x => o.cands.push(x));
+                    const other = b.filter(x => x.code !== a.code); if (other.length) o.notes.push('SAP CODE นี้ไปตรงกับรายการอื่นด้วย: ' + other.map(x => x.code).join(', '));
                     if (name && _brSim(name, a.name) < 0.4) o.notes.push('ชื่อไม่ใกล้เคียง: ไฟล์ "' + name + '" / ระบบ "' + a.name + '"');
                     o.status = o.notes.length ? 'warn' : 'ok'; o.pick = a.code; o.on = o.status === 'ok';
+                    if (o.status === 'warn') _brFind(sku, sap, name, all, byPart, a.code).forEach(f => { o.cands.push(f.it); o.info[f.it.code] = f; });
                 } else {
-                    b.forEach(x => o.cands.push(x));
-                    if (name) all.map(i => ({ i, s: _brSim(name, i.name) })).filter(x => x.s >= 0.75 && !o.cands.some(c => c.code === x.i.code)).sort((p, q) => q.s - p.s).slice(0, 3).forEach(x => o.cands.push(x.i));
-                    if (o.cands.length) { o.status = 'dup'; o.notes.push((sku ? 'ไม่พบ SKU ' + sku + ' แต่' : '') + 'พบรายการคล้ายกันที่มีรหัสอื่น — อาจเป็นของเดิมที่ซ้ำ ให้เลือกว่าจะรับเข้ารายการไหน'); o.pick = ''; }
+                    _brFind(sku, sap, name, all, byPart).forEach(f => { o.cands.push(f.it); o.info[f.it.code] = f; });
+                    if (o.cands.length) {
+                        const t = o.info[o.cands[0].code]; o.status = 'dup'; o.pick = o.cands[0].code;
+                        o.notes.push((sku ? 'ไม่พบ SKU ' + sku + ' ในระบบ — ' : '') + (t.score >= 0.95 ? 'น่าจะเป็นรายการเดิม (แนะนำ ' + t.it.code + ') ตรวจแล้วติ๊กเลือก' : 'พบรายการคล้ายกัน ตรวจสอบก่อนเลือก'));
+                    }
                     else { o.status = 'new'; o.notes.push('ไม่พบในฐานข้อมูล (จะไม่ถูกรับเข้า)'); }
                 }
                 const key = (o.pick || sku || sap || name).toUpperCase();
@@ -9949,8 +9967,9 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                 const col = { ok: 'success', warn: 'warning', dup: 'warning', new: 'danger', bad: 'danger' }[r.status];
                 const lab = { ok: 'ตรงกัน', warn: 'ตรวจสอบ', dup: 'อาจซ้ำ', new: 'ไม่พบ', bad: 'ผิด' }[r.status];
                 let sel = '';
-                if (r.cands.length) { sel = '<select class="form-select form-select-sm" onchange="brSet(' + i + ',this.value)"><option value="">— ข้าม —</option>' + r.cands.map(c => '<option value="' + escapeHtml(c.code) + '"' + (c.code === r.pick ? ' selected' : '') + '>' + escapeHtml(c.code + ' · ' + c.name) + ' (คงเหลือ ' + formatNumber(c.stock) + ')</option>').join('') + '</select>'; }
+                if (r.cands.length) { sel = '<select class="form-select form-select-sm" onchange="brSet(' + i + ',this.value)"><option value="">— ข้าม —</option>' + r.cands.map(c => '<option value="' + escapeHtml(c.code) + '"' + (c.code === r.pick ? ' selected' : '') + '>' + escapeHtml(c.code + ' · ' + c.name) + (r.info[c.code] ? ' [' + Math.round(r.info[c.code].score * 100) + '%]' : '') + '</option>').join('') + '</select>'; }
                 else sel = '<span class="text-muted">—</span>';
+                if (r.pick && (r.status === 'dup' || r.status === 'warn')) { const c = r.cands.find(x => x.code === r.pick) || {}, f = r.info[r.pick]; sel += '<div class="small mt-1 p-1 rounded" style="background:rgba(128,128,128,.12)"><div>ในระบบ: <b>' + escapeHtml(c.code) + '</b> · ' + escapeHtml(c.name || '') + '</div><div class="text-muted">P/N ' + escapeHtml(c.partNo || '-') + ' · คงเหลือ ' + formatNumber(c.stock) + ' ' + escapeHtml(c.unit || '') + '</div><div class="text-muted">ไฟล์: ' + escapeHtml(r.sku || '-') + ' · P/N ' + escapeHtml(r.sap || '-') + ' · ' + escapeHtml(r.name) + '</div>' + (f ? '<div class="mt-1">' + f.why.map(w => '<span class="badge bg-info text-dark me-1">' + escapeHtml(w) + '</span>').join('') + '</div>' : '') + '</div>'; }
                 h += '<tr><td><input type="checkbox" class="form-check-input" id="brc' + i + '"' + (r.on && r.pick ? ' checked' : '') + (r.pick && r.status !== 'bad' ? '' : ' disabled') + ' onchange="_br.rows[' + i + '].on=this.checked;brCount()"></td><td>' + r.line + '</td><td class="font-monospace">' + escapeHtml(r.sku) + '</td><td class="font-monospace">' + escapeHtml(r.sap) + '</td><td>' + escapeHtml(r.name) + '</td><td class="text-end fw-bold">' + r.qty + ' ' + escapeHtml(r.unit) + '</td><td style="min-width:220px">' + sel + '</td><td><span class="badge bg-' + col + '">' + lab + '</span>' + (r.notes.length ? '<div class="small text-muted mt-1">' + r.notes.map(escapeHtml).join('<br>') + '</div>' : '') + '</td></tr>';
             });
             h += '</tbody></table></div>';
@@ -9960,7 +9979,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
         }
         function brFilter(k) { _br.filter = k; brRenderPreview(); }
         function brAll(v) { _br.rows.forEach((r, i) => { if (r.pick && r.status !== 'bad' && (_br.filter === 'all' || r.status === _br.filter)) { r.on = v; const c = document.getElementById('brc' + i); if (c) c.checked = v; } }); brCount(); }
-        function brSet(i, code) { const r = _br.rows[i]; r.pick = code; r.on = false; const c = document.getElementById('brc' + i); if (c) { c.disabled = !code; c.checked = false; } brCount(); }
+        function brSet(i, code) { const r = _br.rows[i]; r.pick = code; r.on = false; brRenderPreview(); }
         function brCount() { const n = _br.rows.filter(r => r.on && r.pick).length, q = _br.rows.filter(r => r.on && r.pick).reduce((s, r) => s + r.qty, 0); const b = document.getElementById('brGo'); if (b) { b.disabled = !n; b.innerHTML = '<i class="fas fa-check me-1"></i>ยืนยันรับเข้า ' + n + ' รายการ (รวม ' + formatNumber(q) + ' ชิ้น)'; } }
         function brExportIssues() {
             const rows = _br.rows.filter(r => r.status !== 'ok').map(r => ({ 'แถว': r.line, 'สถานะ': r.status, 'SKU': r.sku, 'SAP CODE': r.sap, 'ชื่อ': r.name, 'จำนวน': r.qty, 'หน่วย': r.unit, 'หมายเหตุ': r.notes.join(' | ') }));
