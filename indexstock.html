@@ -3158,6 +3158,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                         <div class="d-flex gap-2">
                             <button class="btn btn-outline-primary fw-bold shadow-sm bg-white admin-only-element" onclick="openNewItemModal('Items')"><i class="fas fa-plus"></i> ทะเบียนใหม่</button>
                             <button class="btn btn-success fw-bold shadow-sm receive-btn" onclick="openTxModal('รับเข้า')"><i class="fas fa-arrow-up"></i> รับเข้า</button>
+                            <button class="btn btn-outline-success fw-bold shadow-sm bg-white receive-btn" onclick="brOpen()"><i class="fas fa-file-excel"></i> รับเข้าจากไฟล์</button>
                             <button class="btn btn-danger fw-bold shadow-sm" onclick="openTxModal('เบิก')"><i class="fas fa-arrow-down"></i> เบิกออก</button>
                         </div>
                     </div>
@@ -3747,6 +3748,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                         <div><h3 class="fw-bold mb-1">ประวัติการทำงาน (System Logs)</h3><p class="text-muted small mb-0">ตรวจสอบย้อนหลังทุกธุรกรรมและกิจกรรมในระบบ</p></div>
                         <div class="d-flex gap-2">
                             <button class="btn btn-success fw-bold shadow-sm receive-btn" onclick="openTxModal('รับเข้า')"><i class="fas fa-arrow-up me-1"></i> เพิ่ม รับเข้า (ใหม่)</button>
+                            <button class="btn btn-outline-success fw-bold shadow-sm bg-white receive-btn" onclick="brOpen()"><i class="fas fa-file-excel me-1"></i> รับเข้าจากไฟล์</button>
                         </div>
                     </div>
                     <div class="table-container p-0 overflow-hidden bg-white">
@@ -9847,6 +9849,152 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                 ntdBusy = false; ntdLoad();
                 Swal.fire({ icon: 'error', title: 'นำเข้าไม่สำเร็จ', text: String(e && e.message || e) + ' — รายการที่นำเข้าไปแล้วถูกทำเครื่องหมายไว้ ที่เหลือยังอยู่ในโน้ต เลือกแล้วลองใหม่ได้' });
             }
+        }
+
+        /* ===== รับเข้าจากไฟล์ Excel/CSV (หลายร้อยรายการ) — ตรวจซ้ำก่อนยืนยัน ===== */
+        var _br = { rows: [], file: '', filter: 'all', running: false, modal: null };
+        function _brNorm(s) { return String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9\u0e00-\u0e7f]+/g, ''); }
+        function _brSim(a, b) {
+            a = _brNorm(a); b = _brNorm(b); if (!a || !b) return 0; if (a === b) return 1;
+            if (a.length >= 4 && b.length >= 4 && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0)) return 0.9;
+            const bg = s => { const m = {}; for (let i = 0; i < s.length - 1; i++) m[s.substr(i, 2)] = 1; return m; };
+            const x = bg(a), y = bg(b); let inter = 0, ux = 0, uy = 0;
+            for (const k in x) { ux++; if (y[k]) inter++; } for (const k in y) uy++;
+            const un = ux + uy - inter; return un ? inter / un : 0;
+        }
+        function brOpen() {
+            if (!document.getElementById('brModal')) {
+                const d = document.createElement('div');
+                d.innerHTML = '<div class="modal fade" id="brModal" tabindex="-1" data-bs-backdrop="static"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content">' +
+                    '<div class="modal-header"><h5 class="modal-title fw-bold"><i class="fas fa-file-excel text-success me-2"></i>รับเข้าจากไฟล์ Excel/CSV</h5><button type="button" class="btn-close" onclick="brClose()"></button></div>' +
+                    '<div class="modal-body" id="brBody"></div><div class="modal-footer" id="brFoot"></div></div></div></div>';
+                document.body.appendChild(d.firstChild);
+            }
+            _br.modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('brModal'));
+            _br.rows = []; _br.file = ''; _br.filter = 'all'; _br.running = false;
+            brRenderStart(); _br.modal.show();
+        }
+        function brClose() { if (_br.running) return; _br.modal.hide(); }
+        function brRenderStart() {
+            document.getElementById('brBody').innerHTML =
+                '<p class="mb-2">เลือกไฟล์ที่มีคอลัมน์ <b>SKU</b> (รหัสในระบบ), <b>SAP CODE</b> (ตรงกับ Part No.), <b>ชื่อสินค้า</b>, <b>จำนวน</b>, <b>หน่วย</b></p>' +
+                '<p class="text-muted small">ระบบจะตรวจกับฐานข้อมูลให้ก่อน และแจ้งรายการซ้ำ/ไม่ตรงให้ดู <b>โดยยังไม่เพิ่มสต็อกจนกว่าจะกดยืนยัน</b></p>' +
+                '<input type="file" class="form-control mb-3" id="brFile" accept=".xlsx,.xls,.csv" onchange="brPick(this)">' +
+                '<button class="btn btn-sm btn-outline-secondary" onclick="brTemplate()"><i class="fas fa-download me-1"></i>ดาวน์โหลดไฟล์ตัวอย่าง</button>';
+            document.getElementById('brFoot').innerHTML = '<button class="btn btn-secondary" onclick="brClose()">ปิด</button>';
+        }
+        function brTemplate() {
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['SKU', 'SAP CODE', 'ชื่อสินค้า', 'จำนวน', 'หน่วย'], ['TL-20-495', '240101003114', 'Double flanged bearing', 40, 'ชิ้น']]), 'รับเข้า');
+            XLSX.writeFile(wb, 'ตัวอย่าง_รับเข้าจากไฟล์.xlsx');
+        }
+        function brPick(inp) {
+            const f = inp.files && inp.files[0]; if (!f) return;
+            const rd = new FileReader();
+            rd.onload = e => { try { brParse(new Uint8Array(e.target.result), f.name); } catch (err) { Swal.fire({ icon: 'error', title: 'อ่านไฟล์ไม่สำเร็จ', text: String(err && err.message || err) }); } };
+            rd.readAsArrayBuffer(f);
+        }
+        function brParse(buf, fname) {
+            const wb = XLSX.read(buf, { type: 'array' });
+            const aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '', raw: false });
+            const cols = { sku: /^(sku|รหัส(สินค้า)?|code|item ?code)$/i, sap: /(sap|part ?no|p\/n|พาร์ท)/i, name: /(ชื่อ|name|desc)/i, qty: /(จำนวน|qty|quantity)/i, unit: /(หน่วย|unit)/i };
+            let hr = -1, map = {};
+            for (let r = 0; r < Math.min(aoa.length, 20); r++) {
+                const m = {}; (aoa[r] || []).forEach((c, i) => { const t = String(c).trim(); for (const k in cols) if (m[k] == null && cols[k].test(t)) m[k] = i; });
+                if (m.qty != null && (m.sku != null || m.sap != null || m.name != null)) { hr = r; map = m; break; }
+            }
+            if (hr < 0) return Swal.fire({ icon: 'error', title: 'ไม่พบหัวคอลัมน์', text: 'ต้องมีคอลัมน์ "จำนวน" และอย่างน้อย 1 คอลัมน์จาก SKU / SAP CODE / ชื่อสินค้า' });
+            const all = (allData.items || []).concat(allData.tools || []);
+            const byCode = {}, byPart = {};
+            all.forEach(i => { byCode[String(i.code || '').toUpperCase()] = i; const p = String(i.partNo || '').trim().toUpperCase(); if (p) (byPart[p] = byPart[p] || []).push(i); });
+            const g = (row, k) => map[k] == null ? '' : String(row[map[k]] == null ? '' : row[map[k]]).trim();
+            const rows = [], seen = {};
+            for (let r = hr + 1; r < aoa.length; r++) {
+                const row = aoa[r] || []; const sku = g(row, 'sku'), sap = g(row, 'sap'), name = g(row, 'name'), unit = g(row, 'unit');
+                if (!sku && !sap && !name) continue;
+                const qtyRaw = g(row, 'qty'), qty = parseFloat(qtyRaw.replace(/,/g, ''));
+                const o = { line: r + 1, sku, sap, name, unit, qty, cands: [], pick: '', notes: [], status: '', on: false };
+                if (!(qty > 0) || !Number.isInteger(qty)) { o.status = 'bad'; o.notes.push('จำนวนไม่ถูกต้อง: "' + qtyRaw + '" (ต้องเป็นจำนวนเต็มมากกว่า 0)'); rows.push(o); continue; }
+                const a = sku ? byCode[sku.toUpperCase()] : null;
+                const b = sap ? (byPart[sap.toUpperCase()] || []) : [];
+                if (a) {
+                    o.cands.push(a);
+                    const ap = String(a.partNo || '').trim();
+                    if (sap && ap && ap.toUpperCase() !== sap.toUpperCase()) o.notes.push('SAP CODE ในไฟล์ (' + sap + ') ไม่ตรงกับ Part No. ในระบบ (' + ap + ')');
+                    const other = b.filter(x => x.code !== a.code); if (other.length) o.notes.push('SAP CODE นี้ไปตรงกับรายการอื่นด้วย: ' + other.map(x => x.code).join(', ')), other.forEach(x => o.cands.push(x));
+                    if (name && _brSim(name, a.name) < 0.4) o.notes.push('ชื่อไม่ใกล้เคียง: ไฟล์ "' + name + '" / ระบบ "' + a.name + '"');
+                    o.status = o.notes.length ? 'warn' : 'ok'; o.pick = a.code; o.on = o.status === 'ok';
+                } else {
+                    b.forEach(x => o.cands.push(x));
+                    if (name) all.map(i => ({ i, s: _brSim(name, i.name) })).filter(x => x.s >= 0.75 && !o.cands.some(c => c.code === x.i.code)).sort((p, q) => q.s - p.s).slice(0, 3).forEach(x => o.cands.push(x.i));
+                    if (o.cands.length) { o.status = 'dup'; o.notes.push((sku ? 'ไม่พบ SKU ' + sku + ' แต่' : '') + 'พบรายการคล้ายกันที่มีรหัสอื่น — อาจเป็นของเดิมที่ซ้ำ ให้เลือกว่าจะรับเข้ารายการไหน'); o.pick = ''; }
+                    else { o.status = 'new'; o.notes.push('ไม่พบในฐานข้อมูล (จะไม่ถูกรับเข้า)'); }
+                }
+                const key = (o.pick || sku || sap || name).toUpperCase();
+                if (seen[key]) { o.notes.push('ซ้ำในไฟล์ (เหมือนแถว ' + seen[key] + ')'); if (o.status === 'ok') o.status = 'warn'; o.on = false; } else seen[key] = o.line;
+                rows.push(o);
+            }
+            if (!rows.length) return Swal.fire({ icon: 'info', title: 'ไม่มีข้อมูล', text: 'ไม่พบแถวข้อมูลใต้หัวคอลัมน์' });
+            _br.rows = rows; _br.file = fname; _br.filter = 'all'; brRenderPreview();
+        }
+        function brRenderPreview() {
+            const R = _br.rows, cnt = s => R.filter(r => r.status === s).length;
+            const chip = (k, label, c, cls) => '<button class="btn btn-sm ' + (_br.filter === k ? 'btn-' : 'btn-outline-') + cls + ' me-1 mb-1" onclick="brFilter(\'' + k + '\')">' + label + ' <b>' + c + '</b></button>';
+            let h = '<div class="mb-2 small text-muted">ไฟล์: <b>' + escapeHtml(_br.file) + '</b> · ทั้งหมด ' + R.length + ' แถว</div>' +
+                '<div class="mb-2">' + chip('all', 'ทั้งหมด', R.length, 'secondary') + chip('ok', 'ตรงกัน', cnt('ok'), 'success') + chip('warn', 'ต้องตรวจสอบ', cnt('warn'), 'warning') + chip('dup', 'อาจซ้ำ (รหัสไม่ตรง)', cnt('dup'), 'warning') + chip('new', 'ไม่พบในระบบ', cnt('new'), 'danger') + chip('bad', 'ข้อมูลผิด', cnt('bad'), 'danger') + '</div>';
+            if (cnt('warn') + cnt('dup')) h += '<div class="alert alert-warning py-2 small">⚠️ มีรายการที่ต้องตรวจสอบ (ซ้ำ/ไม่ตรงกัน) — ระบบ<b>ยังไม่ติ๊กเลือก</b>ให้ ต้องติ๊กเองหลังตรวจแล้ว</div>';
+            h += '<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th width="36"><input type="checkbox" class="form-check-input" onchange="brAll(this.checked)"></th><th>แถว</th><th>SKU</th><th>SAP CODE</th><th>ชื่อในไฟล์</th><th class="text-end">จำนวน</th><th>รับเข้ารายการ</th><th>ผลตรวจ</th></tr></thead><tbody>';
+            R.forEach((r, i) => {
+                if (_br.filter !== 'all' && r.status !== _br.filter) return;
+                const col = { ok: 'success', warn: 'warning', dup: 'warning', new: 'danger', bad: 'danger' }[r.status];
+                const lab = { ok: 'ตรงกัน', warn: 'ตรวจสอบ', dup: 'อาจซ้ำ', new: 'ไม่พบ', bad: 'ผิด' }[r.status];
+                let sel = '';
+                if (r.cands.length) { sel = '<select class="form-select form-select-sm" onchange="brSet(' + i + ',this.value)"><option value="">— ข้าม —</option>' + r.cands.map(c => '<option value="' + escapeHtml(c.code) + '"' + (c.code === r.pick ? ' selected' : '') + '>' + escapeHtml(c.code + ' · ' + c.name) + ' (คงเหลือ ' + formatNumber(c.stock) + ')</option>').join('') + '</select>'; }
+                else sel = '<span class="text-muted">—</span>';
+                h += '<tr><td><input type="checkbox" class="form-check-input" id="brc' + i + '"' + (r.on && r.pick ? ' checked' : '') + (r.pick && r.status !== 'bad' ? '' : ' disabled') + ' onchange="_br.rows[' + i + '].on=this.checked;brCount()"></td><td>' + r.line + '</td><td class="font-monospace">' + escapeHtml(r.sku) + '</td><td class="font-monospace">' + escapeHtml(r.sap) + '</td><td>' + escapeHtml(r.name) + '</td><td class="text-end fw-bold">' + r.qty + ' ' + escapeHtml(r.unit) + '</td><td style="min-width:220px">' + sel + '</td><td><span class="badge bg-' + col + '">' + lab + '</span>' + (r.notes.length ? '<div class="small text-muted mt-1">' + r.notes.map(escapeHtml).join('<br>') + '</div>' : '') + '</td></tr>';
+            });
+            h += '</tbody></table></div>';
+            document.getElementById('brBody').innerHTML = h;
+            document.getElementById('brFoot').innerHTML = '<button class="btn btn-outline-secondary me-auto" onclick="brRenderStart()">เลือกไฟล์ใหม่</button><button class="btn btn-outline-secondary" onclick="brExportIssues()"><i class="fas fa-download me-1"></i>ส่งออกรายการที่มีปัญหา</button><button class="btn btn-secondary" onclick="brClose()">ยกเลิก</button><button class="btn btn-success fw-bold" id="brGo" onclick="brRun()"></button>';
+            brCount();
+        }
+        function brFilter(k) { _br.filter = k; brRenderPreview(); }
+        function brAll(v) { _br.rows.forEach((r, i) => { if (r.pick && r.status !== 'bad' && (_br.filter === 'all' || r.status === _br.filter)) { r.on = v; const c = document.getElementById('brc' + i); if (c) c.checked = v; } }); brCount(); }
+        function brSet(i, code) { const r = _br.rows[i]; r.pick = code; r.on = false; const c = document.getElementById('brc' + i); if (c) { c.disabled = !code; c.checked = false; } brCount(); }
+        function brCount() { const n = _br.rows.filter(r => r.on && r.pick).length, q = _br.rows.filter(r => r.on && r.pick).reduce((s, r) => s + r.qty, 0); const b = document.getElementById('brGo'); if (b) { b.disabled = !n; b.innerHTML = '<i class="fas fa-check me-1"></i>ยืนยันรับเข้า ' + n + ' รายการ (รวม ' + formatNumber(q) + ' ชิ้น)'; } }
+        function brExportIssues() {
+            const rows = _br.rows.filter(r => r.status !== 'ok').map(r => ({ 'แถว': r.line, 'สถานะ': r.status, 'SKU': r.sku, 'SAP CODE': r.sap, 'ชื่อ': r.name, 'จำนวน': r.qty, 'หน่วย': r.unit, 'หมายเหตุ': r.notes.join(' | ') }));
+            if (!rows.length) return Swal.fire({ icon: 'info', title: 'ไม่มีรายการที่มีปัญหา' });
+            const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'ปัญหา'); XLSX.writeFile(wb, 'รับเข้าจากไฟล์_รายการที่มีปัญหา.xlsx');
+        }
+        async function brRun() {
+            const sel = _br.rows.filter(r => r.on && r.pick); if (!sel.length || _br.running) return;
+            const tot = sel.reduce((s, r) => s + r.qty, 0);
+            // เตือนถ้าเคยรับเข้าจากไฟล์ชื่อเดียวกันแล้ว
+            const rk = 'รับเข้าจากไฟล์ ' + _br.file;
+            const done = new Set((allData.history || []).filter(h => String(h.remark || '').indexOf(rk) === 0).map(h => String(h.code)));
+            const again = sel.filter(r => done.has(r.pick)).length;
+            const ok = await Swal.fire({ icon: again ? 'warning' : 'question', title: 'ยืนยันรับเข้า ' + sel.length + ' รายการ?', html: 'รวม ' + formatNumber(tot) + ' ชิ้น<br>' + (again ? '<b style="color:#d97706">⚠️ ' + again + ' รายการเคยรับเข้าจากไฟล์ชื่อเดียวกันนี้แล้ว — อาจซ้ำ</b><br>' : '') + '<small>เมื่อยืนยันแล้วจะเพิ่มยอดสต็อกทันที</small>', showCancelButton: true, confirmButtonText: 'ยืนยัน รับเข้า', cancelButtonText: 'กลับไปตรวจ', confirmButtonColor: '#16a34a' });
+            if (!ok.isConfirmed) return;
+            _br.running = true;
+            const foot = document.getElementById('brFoot'); foot.innerHTML = '<div class="w-100"><div class="progress mb-1"><div class="progress-bar bg-success" id="brBar" style="width:0%"></div></div><div class="small text-muted" id="brProg">เริ่มต้น...</div></div>';
+            const groups = {}; sel.forEach(r => (groups[r.pick] = groups[r.pick] || []).push(r));
+            const queue = Object.keys(groups).map(k => groups[k]); let fin = 0, okN = 0, failN = 0; const fails = [];
+            const today = new Date().toISOString().slice(0, 10);
+            const worker = async () => { while (queue.length) { const grp = queue.shift(); for (const r of grp) {
+                try { const res = await _ntdCall('webTransaction', [{ mode: 'รับเข้า', code: r.pick, qty: r.qty, date: today, user: currentUserProfile.name, userId: currentUserProfile.uid, remark: rk + ' (แถว ' + r.line + ')' }]); if (res && res.success === false) throw new Error(res.error || 'ไม่สำเร็จ'); okN++; r.done = true; }
+                catch (e) { failN++; r.err = String(e && e.message || e); fails.push(r); }
+                fin++; document.getElementById('brBar').style.width = Math.round(fin * 100 / sel.length) + '%'; document.getElementById('brProg').textContent = 'กำลังบันทึก ' + fin + '/' + sel.length + ' (สำเร็จ ' + okN + ' · ล้มเหลว ' + failN + ')';
+            } } };
+            await Promise.all([worker(), worker(), worker()]);
+            _br.running = false;
+            try { writeAudit('TRANSACTION', 'รับเข้าจากไฟล์ ' + _br.file + ' — สำเร็จ ' + okN + ' / ล้มเหลว ' + failN + ' รายการ', failN ? 'FAIL' : 'SUCCESS'); } catch (e) { }
+            try { loadData(true); } catch (e) { }
+            sel.forEach(r => { if (r.done) { r.on = false; r.pick = ''; r.status = 'done'; } });
+            let msg = '<b>สำเร็จ ' + okN + ' รายการ</b>'; if (failN) msg += '<br><span style="color:#dc2626">ล้มเหลว ' + failN + ' รายการ (แถว ' + fails.map(f => f.line).join(', ') + ')</span><br><small>' + escapeHtml(fails[0].err) + '</small>';
+            await Swal.fire({ icon: failN ? 'warning' : 'success', title: failN ? 'เสร็จบางส่วน' : 'รับเข้าเสร็จสิ้น', html: msg });
+            if (failN) { _br.rows = _br.rows.filter(r => r.status !== 'done'); _br.rows.forEach(r => { if (fails.includes(r)) { r.on = true; r.notes.push('ล้มเหลว: ' + r.err); r.status = 'warn'; } }); brRenderPreview(); }
+            else brClose();
         }
 
         function renderMonthlyOrders(damagedItems, lowItems, pos) {
