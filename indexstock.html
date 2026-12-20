@@ -9946,7 +9946,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                         const t = o.info[o.cands[0].code]; o.status = 'dup'; o.pick = o.cands[0].code;
                         o.notes.push((sku ? 'ไม่พบ SKU ' + sku + ' ในระบบ — ' : '') + (t.score >= 0.95 ? 'น่าจะเป็นรายการเดิม (แนะนำ ' + t.it.code + ') ตรวจแล้วติ๊กเลือก' : 'พบรายการคล้ายกัน ตรวจสอบก่อนเลือก'));
                     }
-                    else { o.status = 'new'; o.notes.push('ไม่พบในฐานข้อมูล (จะไม่ถูกรับเข้า)'); }
+                    else { o.status = 'new'; o.pick = '__new__'; o.notes.push('ไม่พบในฐานข้อมูล — ติ๊กเพื่อสร้างเป็นรายการใหม่ (หรือข้าม)'); }
                 }
                 const key = (o.pick || sku || sap || name).toUpperCase();
                 if (seen[key]) { o.notes.push('ซ้ำในไฟล์ (เหมือนแถว ' + seen[key] + ')'); if (o.status === 'ok') o.status = 'warn'; o.on = false; } else seen[key] = o.line;
@@ -9967,9 +9967,9 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                 const col = { ok: 'success', warn: 'warning', dup: 'warning', new: 'danger', bad: 'danger' }[r.status];
                 const lab = { ok: 'ตรงกัน', warn: 'ตรวจสอบ', dup: 'อาจซ้ำ', new: 'ไม่พบ', bad: 'ผิด' }[r.status];
                 let sel = '';
-                if (r.cands.length) { sel = '<select class="form-select form-select-sm" onchange="brSet(' + i + ',this.value)"><option value="">— ข้าม —</option>' + r.cands.map(c => '<option value="' + escapeHtml(c.code) + '"' + (c.code === r.pick ? ' selected' : '') + '>' + escapeHtml(c.code + ' · ' + c.name) + (r.info[c.code] ? ' [' + Math.round(r.info[c.code].score * 100) + '%]' : '') + '</option>').join('') + '</select>'; }
+                if (r.status !== 'bad') { sel = '<select class="form-select form-select-sm" onchange="brSet(' + i + ',this.value)"><option value="">— ข้าม —</option><option value="__new__"' + (r.pick === '__new__' ? ' selected' : '') + '>➕ สร้างเป็นรายการใหม่</option>' + r.cands.map(c => '<option value="' + escapeHtml(c.code) + '"' + (c.code === r.pick ? ' selected' : '') + '>' + escapeHtml(c.code + ' · ' + c.name) + (r.info[c.code] ? ' [' + Math.round(r.info[c.code].score * 100) + '%]' : '') + '</option>').join('') + '</select>'; }
                 else sel = '<span class="text-muted">—</span>';
-                if (r.pick && (r.status === 'dup' || r.status === 'warn')) { const c = r.cands.find(x => x.code === r.pick) || {}, f = r.info[r.pick]; sel += '<div class="small mt-1 p-1 rounded" style="background:rgba(128,128,128,.12)"><div>ในระบบ: <b>' + escapeHtml(c.code) + '</b> · ' + escapeHtml(c.name || '') + '</div><div class="text-muted">P/N ' + escapeHtml(c.partNo || '-') + ' · คงเหลือ ' + formatNumber(c.stock) + ' ' + escapeHtml(c.unit || '') + '</div><div class="text-muted">ไฟล์: ' + escapeHtml(r.sku || '-') + ' · P/N ' + escapeHtml(r.sap || '-') + ' · ' + escapeHtml(r.name) + '</div>' + (f ? '<div class="mt-1">' + f.why.map(w => '<span class="badge bg-info text-dark me-1">' + escapeHtml(w) + '</span>').join('') + '</div>' : '') + '</div>'; }
+                if (r.pick && r.pick !== '__new__' && (r.status === 'dup' || r.status === 'warn')) { const c = r.cands.find(x => x.code === r.pick) || {}, f = r.info[r.pick]; sel += '<div class="small mt-1 p-1 rounded" style="background:rgba(128,128,128,.12)"><div>ในระบบ: <b>' + escapeHtml(c.code) + '</b> · ' + escapeHtml(c.name || '') + '</div><div class="text-muted">P/N ' + escapeHtml(c.partNo || '-') + ' · คงเหลือ ' + formatNumber(c.stock) + ' ' + escapeHtml(c.unit || '') + '</div><div class="text-muted">ไฟล์: ' + escapeHtml(r.sku || '-') + ' · P/N ' + escapeHtml(r.sap || '-') + ' · ' + escapeHtml(r.name) + '</div>' + (f ? '<div class="mt-1">' + f.why.map(w => '<span class="badge bg-info text-dark me-1">' + escapeHtml(w) + '</span>').join('') + '</div>' : '') + '</div>'; }
                 h += '<tr><td><input type="checkbox" class="form-check-input" id="brc' + i + '"' + (r.on && r.pick ? ' checked' : '') + (r.pick && r.status !== 'bad' ? '' : ' disabled') + ' onchange="_br.rows[' + i + '].on=this.checked;brCount()"></td><td>' + r.line + '</td><td class="font-monospace">' + escapeHtml(r.sku) + '</td><td class="font-monospace">' + escapeHtml(r.sap) + '</td><td>' + escapeHtml(r.name) + '</td><td class="text-end fw-bold">' + r.qty + ' ' + escapeHtml(r.unit) + '</td><td style="min-width:220px">' + sel + '</td><td><span class="badge bg-' + col + '">' + lab + '</span>' + (r.notes.length ? '<div class="small text-muted mt-1">' + r.notes.map(escapeHtml).join('<br>') + '</div>' : '') + '</td></tr>';
             });
             h += '</tbody></table></div>';
@@ -9980,25 +9980,74 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
         function brFilter(k) { _br.filter = k; brRenderPreview(); }
         function brAll(v) { _br.rows.forEach((r, i) => { if (r.pick && r.status !== 'bad' && (_br.filter === 'all' || r.status === _br.filter)) { r.on = v; const c = document.getElementById('brc' + i); if (c) c.checked = v; } }); brCount(); }
         function brSet(i, code) { const r = _br.rows[i]; r.pick = code; r.on = false; brRenderPreview(); }
-        function brCount() { const n = _br.rows.filter(r => r.on && r.pick).length, q = _br.rows.filter(r => r.on && r.pick).reduce((s, r) => s + r.qty, 0); const b = document.getElementById('brGo'); if (b) { b.disabled = !n; b.innerHTML = '<i class="fas fa-check me-1"></i>ยืนยันรับเข้า ' + n + ' รายการ (รวม ' + formatNumber(q) + ' ชิ้น)'; } }
+        function brCount() { const n = _br.rows.filter(r => r.on && r.pick).length, q = _br.rows.filter(r => r.on && r.pick).reduce((s, r) => s + r.qty, 0); const b = document.getElementById('brGo'); if (b) { b.disabled = !n; const nn = _br.rows.filter(r => r.on && r.pick === '__new__').length; b.innerHTML = '<i class="fas fa-check me-1"></i>ยืนยัน ' + n + ' รายการ' + (nn ? ' (สร้างใหม่ ' + nn + ')' : '') + ' · รวม ' + formatNumber(q) + ' ชิ้น'; } }
         function brExportIssues() {
             const rows = _br.rows.filter(r => r.status !== 'ok').map(r => ({ 'แถว': r.line, 'สถานะ': r.status, 'SKU': r.sku, 'SAP CODE': r.sap, 'ชื่อ': r.name, 'จำนวน': r.qty, 'หน่วย': r.unit, 'หมายเหตุ': r.notes.join(' | ') }));
             if (!rows.length) return Swal.fire({ icon: 'info', title: 'ไม่มีรายการที่มีปัญหา' });
             const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'ปัญหา'); XLSX.writeFile(wb, 'รับเข้าจากไฟล์_รายการที่มีปัญหา.xlsx');
         }
+        // ตั้งค่าสำหรับสร้างรายการใหม่จากไฟล์ (ประเภท/หมวดหมู่/Min/ที่เก็บ)
+        async function brNewOpts(n, o0) {
+            o0 = o0 || { type: 'Items', cat: '', min: 0, loc: '' };
+            let goPick = false;
+            const r = await Swal.fire({ title: 'สร้างรายการใหม่ ' + n + ' รายการ', showCancelButton: true, confirmButtonText: 'ถัดไป', cancelButtonText: 'ยกเลิก',
+                html: '<div class="text-start small"><label class="fw-bold">ประเภท</label><select id="brnType" class="form-select mb-2"><option value="Items"' + (o0.type === 'Items' ? ' selected' : '') + '>อะไหล่ (Items)</option><option value="Tools"' + (o0.type === 'Tools' ? ' selected' : '') + '>เครื่องมือ (Tools)</option></select>' +
+                    '<label class="fw-bold">หมวดหมู่ (ใช้กับทุกรายการที่สร้างใหม่)</label><div id="brnCat" class="form-control mb-2" style="cursor:pointer">' + (o0.cat ? escapeHtml(o0.cat) : '<span class="text-muted">แตะเพื่อเลือกหมวดหมู่</span>') + '</div>' +
+                    '<div class="row g-2"><div class="col"><label class="fw-bold">จุดสั่งซื้อ (Min)</label><input id="brnMin" type="number" class="form-control" value="' + o0.min + '"></div><div class="col"><label class="fw-bold">ตำแหน่งเก็บ</label><input id="brnLoc" class="form-control" value="' + escapeHtml(o0.loc) + '"></div></div>' +
+                    '<div class="text-muted mt-2">รหัส: ใช้ SKU จากไฟล์ถ้ารูปแบบถูกและยังไม่มีในระบบ ไม่งั้นออกรหัสใหม่ตามหมวด · SAP CODE เก็บเป็น Part No. · ยอดตั้งต้น = จำนวนในไฟล์</div></div>',
+                didOpen: pop => { pop.querySelector('#brnCat').addEventListener('click', () => { goPick = true; o0.type = pop.querySelector('#brnType').value; o0.min = parseFloat(pop.querySelector('#brnMin').value) || 0; o0.loc = pop.querySelector('#brnLoc').value.trim(); Swal.close(); }); },
+                preConfirm: () => { const v = id => document.getElementById(id); if (!o0.cat) { Swal.showValidationMessage('กรุณาเลือกหมวดหมู่'); return false; } return { type: v('brnType').value, cat: o0.cat, min: parseFloat(v('brnMin').value) || 0, loc: v('brnLoc').value.trim() }; } });
+            if (goPick) return new Promise(res => ntdPickCat(o0.cat, cat => { o0.cat = cat; res(brNewOpts(n, o0)); }));
+            return r.isConfirmed ? r.value : null;
+        }
+        async function brCreateNew(rows, o, rk) {
+            const fail = [];
+            try {
+                await new Promise(res => callGAS('getInventoryData', [], d => { if (d) allData = d; res(); }, () => res()));
+                const all = (allData.items || []).concat(allData.tools || []);
+                const haveName = new Set(all.map(i => _brNorm(i.name))), haveCode = new Set(all.map(i => String(i.code || '').toUpperCase())), havePart = new Set(all.map(i => String(i.partNo || '').toUpperCase()).filter(Boolean));
+                const todo = [];
+                rows.forEach(r => {
+                    if (haveName.has(_brNorm(r.name)) || (r.sap && havePart.has(r.sap.toUpperCase()))) { r.err = 'มีรายการชื่อ/Part No. เดียวกันในระบบแล้ว (ข้าม)'; fail.push(r); return; }
+                    const sk = r.sku.toUpperCase(); r.newCode = (/^[A-Z]{1,4}(-\d+)+$/.test(sk) && !haveCode.has(sk)) ? sk : ''; if (r.newCode) haveCode.add(sk); todo.push(r);
+                });
+                if (todo.some(r => !r.newCode)) {
+                    const res = await _ntdCall('webGetNextCode', [{ prefix: ntdPrefixFor(o.type, o.cat) }]);
+                    const m = String(res.nextCode).match(/^(.*?)(\d+)$/); const head = m ? m[1] : ntdPrefixFor(o.type, o.cat) + '-', len = m ? m[2].length : 3; let num = m ? parseInt(m[2], 10) : 1;
+                    todo.forEach(r => { if (!r.newCode) { let c; do { c = head + String(num++).padStart(len, '0'); } while (haveCode.has(c.toUpperCase())); r.newCode = c; haveCode.add(c.toUpperCase()); } });
+                }
+                let ok = 0;
+                for (let i = 0; i < todo.length; i += 25) {
+                    const chunk = todo.slice(i, i + 25);
+                    try {
+                        await _ntdCall('webAddNewItems', [chunk.map(r => ({ type: o.type, category: o.cat, code: r.newCode, name: r.name || r.sku || r.sap, unit: r.unit || 'ชิ้น', min: o.min, qty: r.qty, price: '', location: o.loc, partNo: r.sap || '', remark: 'สร้างใหม่จาก' + rk.replace('รับเข้า', ''), user: currentUserProfile.name, userId: currentUserProfile.uid }))]);
+                        chunk.forEach(r => { r.done = true; ok++; });
+                    } catch (e) { chunk.forEach(r => { r.err = String(e && e.message || e); fail.push(r); }); }
+                    document.getElementById('brProg').textContent = 'สร้างรายการใหม่ ' + Math.min(i + 25, todo.length) + '/' + todo.length;
+                }
+                if (ok) try { writeAudit('NEW_ITEM', 'สร้างใหม่จากไฟล์ ' + _br.file + ' ' + ok + ' รายการ — ประเภท: ' + o.type + ' | หมวด: ' + o.cat); } catch (e) { }
+                return { ok, fail };
+            } catch (e) { rows.forEach(r => { if (!r.done) { r.err = String(e && e.message || e); if (!fail.includes(r)) fail.push(r); } }); return { ok: rows.filter(r => r.done).length, fail }; }
+        }
         async function brRun() {
-            const sel = _br.rows.filter(r => r.on && r.pick); if (!sel.length || _br.running) return;
-            const tot = sel.reduce((s, r) => s + r.qty, 0);
+            const sel0 = _br.rows.filter(r => r.on && r.pick); if (!sel0.length || _br.running) return;
+            const newRows = sel0.filter(r => r.pick === '__new__'), sel = sel0.filter(r => r.pick !== '__new__');
+            let no = null;
+            if (newRows.length) { no = await brNewOpts(newRows.length); if (!no) return; }
+            const tot = sel0.reduce((s, r) => s + r.qty, 0);
             // เตือนถ้าเคยรับเข้าจากไฟล์ชื่อเดียวกันแล้ว
             const rk = 'รับเข้าจากไฟล์ ' + _br.file;
             const done = new Set((allData.history || []).filter(h => String(h.remark || '').indexOf(rk) === 0).map(h => String(h.code)));
-            const again = sel.filter(r => done.has(r.pick)).length;
-            const ok = await Swal.fire({ icon: again ? 'warning' : 'question', title: 'ยืนยันรับเข้า ' + sel.length + ' รายการ?', html: 'รวม ' + formatNumber(tot) + ' ชิ้น<br>' + (again ? '<b style="color:#d97706">⚠️ ' + again + ' รายการเคยรับเข้าจากไฟล์ชื่อเดียวกันนี้แล้ว — อาจซ้ำ</b><br>' : '') + '<small>เมื่อยืนยันแล้วจะเพิ่มยอดสต็อกทันที</small>', showCancelButton: true, confirmButtonText: 'ยืนยัน รับเข้า', cancelButtonText: 'กลับไปตรวจ', confirmButtonColor: '#16a34a' });
+            const again = sel.filter(r => done.has(r.pick)).length + newRows.filter(r => r.sku && done.has(r.sku)).length;
+            const ok = await Swal.fire({ icon: again ? 'warning' : 'question', title: 'ยืนยัน ' + sel0.length + ' รายการ?', html: 'รับเข้ารายการเดิม ' + sel.length + ' · สร้างรายการใหม่ ' + newRows.length + '<br>รวม ' + formatNumber(tot) + ' ชิ้น<br>' + (again ? '<b style="color:#d97706">⚠️ ' + again + ' รายการเคยรับเข้าจากไฟล์ชื่อเดียวกันนี้แล้ว — อาจซ้ำ</b><br>' : '') + '<small>เมื่อยืนยันแล้วจะเพิ่มยอดสต็อกทันที</small>', showCancelButton: true, confirmButtonText: 'ยืนยัน รับเข้า', cancelButtonText: 'กลับไปตรวจ', confirmButtonColor: '#16a34a' });
             if (!ok.isConfirmed) return;
             _br.running = true;
             const foot = document.getElementById('brFoot'); foot.innerHTML = '<div class="w-100"><div class="progress mb-1"><div class="progress-bar bg-success" id="brBar" style="width:0%"></div></div><div class="small text-muted" id="brProg">เริ่มต้น...</div></div>';
+            let okNew = 0; const failNew = [];
+            if (newRows.length) { document.getElementById('brProg').textContent = 'กำลังสร้างรายการใหม่...'; const rr = await brCreateNew(newRows, no, rk); okNew = rr.ok; rr.fail.forEach(f => failNew.push(f)); }
             const groups = {}; sel.forEach(r => (groups[r.pick] = groups[r.pick] || []).push(r));
             const queue = Object.keys(groups).map(k => groups[k]); let fin = 0, okN = 0, failN = 0; const fails = [];
+            if (!sel.length) document.getElementById('brBar').style.width = '100%';
             const today = new Date().toISOString().slice(0, 10);
             const worker = async () => { while (queue.length) { const grp = queue.shift(); for (const r of grp) {
                 try { const res = await _ntdCall('webTransaction', [{ mode: 'รับเข้า', code: r.pick, qty: r.qty, date: today, user: currentUserProfile.name, userId: currentUserProfile.uid, remark: rk + ' (แถว ' + r.line + ')' }]); if (res && res.success === false) throw new Error(res.error || 'ไม่สำเร็จ'); okN++; r.done = true; }
@@ -10006,10 +10055,10 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                 fin++; document.getElementById('brBar').style.width = Math.round(fin * 100 / sel.length) + '%'; document.getElementById('brProg').textContent = 'กำลังบันทึก ' + fin + '/' + sel.length + ' (สำเร็จ ' + okN + ' · ล้มเหลว ' + failN + ')';
             } } };
             await Promise.all([worker(), worker(), worker()]);
-            _br.running = false;
-            try { writeAudit('TRANSACTION', 'รับเข้าจากไฟล์ ' + _br.file + ' — สำเร็จ ' + okN + ' / ล้มเหลว ' + failN + ' รายการ', failN ? 'FAIL' : 'SUCCESS'); } catch (e) { }
+            _br.running = false; fails.push(...failNew); failN += failNew.length; okN += okNew;
+            try { writeAudit('TRANSACTION', 'รับเข้าจากไฟล์ ' + _br.file + ' — สำเร็จ ' + okN + ' (สร้างใหม่ ' + okNew + ') / ล้มเหลว ' + failN + ' รายการ', failN ? 'FAIL' : 'SUCCESS'); } catch (e) { }
             try { loadData(true); } catch (e) { }
-            sel.forEach(r => { if (r.done) { r.on = false; r.pick = ''; r.status = 'done'; } });
+            sel0.forEach(r => { if (r.done) { r.on = false; r.pick = ''; r.status = 'done'; } });
             let msg = '<b>สำเร็จ ' + okN + ' รายการ</b>'; if (failN) msg += '<br><span style="color:#dc2626">ล้มเหลว ' + failN + ' รายการ (แถว ' + fails.map(f => f.line).join(', ') + ')</span><br><small>' + escapeHtml(fails[0].err) + '</small>';
             await Swal.fire({ icon: failN ? 'warning' : 'success', title: failN ? 'เสร็จบางส่วน' : 'รับเข้าเสร็จสิ้น', html: msg });
             if (failN) { _br.rows = _br.rows.filter(r => r.status !== 'done'); _br.rows.forEach(r => { if (fails.includes(r)) { r.on = true; r.notes.push('ล้มเหลว: ' + r.err); r.status = 'warn'; } }); brRenderPreview(); }
