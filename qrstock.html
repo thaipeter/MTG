@@ -4369,7 +4369,7 @@ function ntScan() { _lsFromNotes = true; lsSkipCode = ''; lsBatchN = 0; lsOpen()
 let ntItems = [], ntLoaded = false, ntPhotoId = null, ntCropId = null, ntDrag = null, ntRect = null, ntBusy = false;
 function ntErr(e) { showToast('โน้ต: ' + (e || 'ผิดพลาด'), 'error'); }
 function ntRefresh() {
-  callGAS('webNotesList', [], res => { ntItems = (res && res.notes) || []; ntLoaded = true; ntRender(); ntMigrate(); }, e => { ntRender(); ntErr(e); });
+  callGAS('webNotesList', [], res => { ntItems = (res && res.notes) || []; ntLoaded = true; ntRender(); ntMigrate(); setTimeout(ntBackfillThumbs, 800); }, e => { ntRender(); ntErr(e); });
 }
 // ย้ายโน้ตเก่าที่เคยเก็บในเครื่อง (ถ้ามี) ขึ้นเซิร์ฟเวอร์ครั้งเดียว
 function ntMigrate() {
@@ -4407,7 +4407,7 @@ function ntRender() {
     const ph = n._tmp || n.photo;
     const chk = ntSelMode ? '<input type="checkbox" ' + (n.done ? 'disabled ' : '') + (ntSelSet.has(n.id) ? 'checked ' : '') + 'onchange="ntSelOne(\'' + n.id + '\',this.checked)" style="width:24px;height:24px;flex-shrink:0;accent-color:#10b981">' : '';
     return '<div class="nt-card' + (n.done ? ' done' : '') + '">' + chk +
-      '<div class="nt-ph' + (ph ? ' has' : '') + '" onclick="ntPhotoMenu(\'' + n.id + '\')">' + (ph ? '<img src="' + ph + '">' : '<i class="fas fa-camera"></i>') + '</div>' +
+      '<div class="nt-ph' + (ph ? ' has' : '') + '" onclick="ntPhotoMenu(\'' + n.id + '\')">' + (ph ? '<img loading="lazy" decoding="async" src="' + (n._tmp || n.thumb || n.photo) + '">' : '<i class="fas fa-camera"></i>') + '</div>' +
       '<div class="nt-main"><div class="nt-name" onclick="ntRename(\'' + n.id + '\')">' + esc(n.name) + '</div>' +
       '<div class="nt-sub">' + esc(n.code || 'ไม่มีรหัส') + ' · ' + ts + (n.by ? ' · ' + esc(n.by) : '') + '</div>' + (n.imported ? '<div style="font-size:12px;color:#34d399;margin-top:2px">✓ เพิ่มเข้าคลังแล้วเป็น ' + esc(n.imported) + '</div>' : '') +
       '<div class="nt-qty"><button onclick="ntQty(\'' + n.id + '\',-1)">−</button><input type="number" inputmode="decimal" min="1" step="any" value="' + n.qty + '" onfocus="this.select()" onchange="ntSetQty(\'' + n.id + '\',this.value)" style="width:70px;height:28px;text-align:center;font-weight:700;font-size:14px;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);border-radius:8px"><button onclick="ntQty(\'' + n.id + '\',1)">+</button> ' + esc(n.unit) + '</div></div>' +
@@ -4433,18 +4433,37 @@ function ntPhotoMenu(id) {
 function ntDelPhoto(id) { callGAS('webNotesDeletePhoto', [{ id }], () => { const n = ntGet(id); if (n) { n.photo = ''; n._tmp = ''; ntRender(); } }, ntErr); }
 function ntPhotoFor(id, gallery) { ntPhotoId = id; document.getElementById(gallery ? 'ntFileGal' : 'ntFile').click(); }
 ['ntFile', 'ntFileGal'].forEach(k => document.getElementById(k).addEventListener('cancel', () => ntAfterPhoto()));
+function ntMakeThumb(src, max, cb) {   // ย่อรูปเป็น JPEG เล็ก (ส่งคืน base64 ไม่มีหัว data:)
+  const im = new Image(); if (src.indexOf('http') === 0) im.crossOrigin = 'anonymous';
+  im.onload = () => { try { const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); cb(c.toDataURL('image/jpeg', 0.6).split(',')[1]); } catch (e) { cb(''); } };
+  im.onerror = () => cb(''); im.src = src;
+}
 function ntUpload(id, dataUrl, done) {
   const n = ntGet(id); if (!n) return;
   n._tmp = dataUrl; ntRender();
-  callGAS('webNotesSetPhoto', [{ id, base64: dataUrl.split(',')[1], mimeType: 'image/jpeg' }], res => { n.photo = (res && res.photo) || n.photo; n._tmp = ''; ntRender(); if (done) done(); }, e => { ntErr('อัปโหลดรูปไม่สำเร็จ ' + (e || '')); });
+  ntMakeThumb(dataUrl, 160, th => {
+    callGAS('webNotesSetPhoto', [{ id, base64: dataUrl.split(',')[1], mimeType: 'image/jpeg', thumb: th || undefined }], res => { n.photo = (res && res.photo) || n.photo; n.thumb = (res && res.thumb) || ''; n._tmp = ''; ntRender(); if (done) done(); }, e => { ntErr('อัปโหลดรูปไม่สำเร็จ ' + (e || '')); });
+  });
+}
+let ntThumbBusy = false;
+async function ntBackfillThumbs() {   // สร้างรูปย่อให้รูปเก่าที่ยังไม่มี (ทำเงียบๆ ทีละรูป)
+  if (ntThumbBusy) return; const todo = ntItems.filter(n => n.photo && !n.thumb && !n._thumbTried); if (!todo.length) return;
+  ntThumbBusy = true;
+  for (const n of todo) {
+    n._thumbTried = true;
+    const th = await new Promise(r => ntMakeThumb(n.photo.indexOf('http') === 0 ? n.photo + (n.photo.indexOf('?') < 0 ? '?t=1' : '&t=1') : n.photo, 160, r));
+    if (!th) continue;
+    await new Promise(r => callGAS('webNotesSetThumb', [{ id: n.id, base64: th }], res => { if (res && res.thumb) n.thumb = res.thumb; r(); }, () => r()));
+  }
+  ntThumbBusy = false; ntRender();
 }
 function ntPhotoPicked(inp) {
   const f = inp.files && inp.files[0]; inp.value = ''; if (!f || !ntPhotoId) return;
   const id = ntPhotoId, fr = new FileReader();
   fr.onload = e => { const img = new Image(); img.onload = () => {
-    const k = Math.min(1, 1000 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    const k = Math.min(1, 800 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    const du = c.toDataURL('image/jpeg', 0.75), n = ntGet(id); if (!n) return;
+    const du = c.toDataURL('image/jpeg', 0.7), n = ntGet(id); if (!n) return;
     n._tmp = du; ntRender(); ntCropOpen(id);   // ตัดรูปจากรูปที่เพิ่งถ่าย แล้วค่อยอัปโหลดครั้งเดียว
   }; img.onerror = () => showToast('เปิดรูปไม่ได้', 'error'); img.src = e.target.result; };
   fr.readAsDataURL(f);
@@ -5339,7 +5358,7 @@ function handleQR(code) {
 // GAS_URL ถูกตั้งค่ากลางไว้ที่ตัวแปร __GAS_URL__ ด้านบนของไฟล์แล้ว (ไม่ต้องแก้ตรงนี้)
 const GAS_URL = (typeof __GAS_URL__ !== 'undefined') ? __GAS_URL__ : '';
 const _PART_REQ_FNS = ['webSubmitPartRequest', 'webGetMyPartRequests', 'webListPartRequests', 'webUpdatePartRequest'];
-const _NOTES_FNS = ['webNotesList', 'webNotesAdd', 'webNotesUpdate', 'webNotesDelete', 'webNotesSetPhoto', 'webNotesDeletePhoto', 'webNotesClearDone', 'webNotesMarkImported'];
+const _NOTES_FNS = ['webNotesList', 'webNotesAdd', 'webNotesUpdate', 'webNotesDelete', 'webNotesSetPhoto', 'webNotesDeletePhoto', 'webNotesClearDone', 'webNotesMarkImported', 'webNotesSetThumb'];
 function _gasUrlFor(fn, base) { if (_NOTES_FNS.indexOf(fn) !== -1) return String(base).replace(/\/api$/, '/notes-api'); return _PART_REQ_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/part-request') : (fn === 'webReadLabelPhoto' ? String(base).replace(/\/api$/, '/label-read') : base); }
 
 
