@@ -9989,8 +9989,8 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                     }
                     else { o.status = 'new'; o.pick = '__new__'; o.notes.push('ไม่พบในฐานข้อมูล — ติ๊กเพื่อสร้างเป็นรายการใหม่ (หรือข้าม)'); }
                 }
-                const key = (o.pick || sku || sap || name).toUpperCase();
-                if (seen[key]) { o.notes.push('ซ้ำในไฟล์ (เหมือนแถว ' + seen[key] + ')'); if (o.status === 'ok' || o.status === 'found') o.status = 'warn'; o.on = false; } else seen[key] = o.line;
+                const key = (o.pick && o.pick !== '__new__' ? o.pick : (sap || sku || name)).toUpperCase();
+                if (seen[key]) o.notes.push('รายการเดียวกับแถว ' + seen[key] + ' (SAP/รหัสเดียวกัน) — จะรวมจำนวนเข้าด้วยกัน'); else seen[key] = o.line;
                 rows.push(o);
             }
             if (!rows.length) return brAlert('ไม่พบแถวข้อมูลใต้หัวคอลัมน์', 'info');
@@ -10125,10 +10125,12 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                 const all = (allData.items || []).concat(allData.tools || []);
                 const haveNo = new Set(); all.forEach(i => _brKeys(i).forEach(k => haveNo.add(k)));
                 const haveName = new Set(all.map(i => _brNorm(i.name))), haveCode = new Set(all.map(i => String(i.code || '').toUpperCase())), havePart = new Set(all.map(i => String(i.partNo || '').toUpperCase()).filter(Boolean));
-                const todo = [];
+                const todo = [], bySap = {};
                 rows.forEach(r => {
                     if (haveName.has(_brNorm(r.name)) || (r.sap && (havePart.has(r.sap.toUpperCase()) || haveNo.has(_brNK(r.sap)))) || (r.sku && haveNo.has(_brNK(r.sku)) && !haveCode.has(r.sku.toUpperCase()))) { r.err = 'มีรายการนี้ในระบบแล้ว (ชื่อ/เลข SAP/SKU ซ้ำ) — ข้ามเพื่อกันซ้ำ'; fail.push(r); return; }
-                    r.newCode = ''; todo.push(r); /* รหัสสินค้าออกตามหมวดหมู่เสมอ ไม่ใช้ SKU จากไฟล์ */
+                    const sk = _brNK(r.sap || r.sku);
+                    if (sk && bySap[sk]) { bySap[sk].qty += r.qty; bySap[sk].mergedFrom = (bySap[sk].mergedFrom || []).concat(r); r.done = true; r.merged = true; return; }
+                    if (sk) bySap[sk] = r; r.newCode = ''; todo.push(r); /* รหัสสินค้าออกตามหมวดหมู่เสมอ ไม่ใช้ SKU จากไฟล์ */
                 });
                 if (todo.some(r => !r.newCode)) {
                     const res = await _ntdCall('webGetNextCode', [{ prefix: ntdPrefixFor(o.type, o.cat) }]);
@@ -10139,7 +10141,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                 for (let i = 0; i < todo.length; i += 25) {
                     const chunk = todo.slice(i, i + 25);
                     try {
-                        await _ntdCall('webAddNewItems', [chunk.map(r => ({ type: o.type, category: o.cat, code: r.newCode, name: r.name || r.sku || r.sap, unit: r.unit || 'ชิ้น', min: o.min, qty: r.qty, price: '', location: o.loc, partNo: r.sap || '', remark: 'สร้างใหม่จาก' + rk.replace('รับเข้า', '') + (r.sku ? ' | SKU: ' + r.sku : ''), user: currentUserProfile.name, userId: currentUserProfile.uid }))]);
+                        await _ntdCall('webAddNewItems', [chunk.map(r => ({ type: o.type, category: o.cat, code: r.newCode, name: r.name || r.sku || r.sap, unit: r.unit || 'ชิ้น', min: o.min, qty: r.qty, price: '', location: o.loc, partNo: r.sap || '', remark: 'สร้างใหม่' + rk.replace('รับเข้า', '') + (r.sku ? ' | SKU: ' + r.sku : ''), user: currentUserProfile.name, userId: currentUserProfile.uid }))]);
                         chunk.forEach(r => { r.done = true; ok++; });
                     } catch (e) { chunk.forEach(r => { r.err = String(e && e.message || e); fail.push(r); }); }
                     document.getElementById('brProg').textContent = 'สร้างรายการใหม่ ' + Math.min(i + 25, todo.length) + '/' + todo.length;
@@ -10177,7 +10179,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
             let imgMsg = '';
             if (_br.useImg) {
                 const list = []; const isTool = c => (allData.tools || []).some(t => t.code === c);
-                sel0.forEach(r => { if (!r.done || !r.img) return; if (r.pick === '__new__') list.push({ row: r, code: r.newCode, type: no.type === 'Tools' ? 'tool' : 'item' }); else { const it = (allData.items || []).concat(allData.tools || []).find(x => x.code === r.pick); if (it && (!it.imageUrl || it.imageUrl === '-')) list.push({ row: r, code: r.pick, type: isTool(r.pick) ? 'tool' : 'item' }); } });
+                sel0.forEach(r => { if (!r.done || !r.img || r.merged) return; if (r.pick === '__new__') list.push({ row: r, code: r.newCode, type: no.type === 'Tools' ? 'tool' : 'item' }); else { const it = (allData.items || []).concat(allData.tools || []).find(x => x.code === r.pick); if (it && (!it.imageUrl || it.imageUrl === '-')) list.push({ row: r, code: r.pick, type: isTool(r.pick) ? 'tool' : 'item' }); } });
                 if (list.length) { const ur = await brUploadImages(list, t => { document.getElementById('brProg').textContent = t; }); imgMsg = '<br>แนบรูป ' + ur.ok + ' รูป' + (ur.fail ? ' <span style="color:#dc2626">(ล้มเหลว ' + ur.fail + ')</span>' : ''); }
             }
             let pnMsg = '';
