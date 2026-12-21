@@ -1,0 +1,43 @@
+/* โหมดเรียบ (flat) — ใช้ร่วมกับโหมดสว่างเดิม (html.lt = invert) จึงเขียนสีเป็น "สีก่อนกลับ" ทั้งหมด
+   เปิด/ปิดด้วยปุ่ม "โหมดเรียบ" บนแถบบน หรือ ?flat=1 / ?flat=0 */
+@font-face{font-family:"FlatTH";src:local("TH Sarabun New"),local("THSarabunNew");size-adjust:114%}
+html.flat.lt{filter:invert(1) hue-rotate(180deg)!important;
+  --light-bg:#07080a;--card-bg:#000000;--text-main:#d6dbe7;--text-muted:#878e9c;--border-color:#14161b;--border-light:#0d0f13;
+  --primary-color:#76a2ff;--primary-hover:#82aeff;--accent-color:#76a2ff;--glass-bg:#000000;--glass-blur:none;
+  --shadow-sm:none;--shadow-md:none;--shadow-lg:0 0 0 1px #14161b;--shadow-xl:0 0 0 1px #14161b;--radius-md:6px;--radius-lg:8px;--radius-xl:10px;
+  --font-headers:"FlatTH","Sarabun",sans-serif}
+/* ฟอนต์: TH Sarabun New (ถ้าเครื่องมี) ไม่งั้นใช้ Sarabun */
+html.flat.lt :is(body,p,div,span,a,label,h1,h2,h3,h4,h5,h6,button,input,select,textarea,td,th,li,small,b,strong):not([class*="fa-"]):not(.fa):not(.fas):not(.far):not(.fab){font-family:"FlatTH","Sarabun",sans-serif!important}
+html.flat.lt body{font-size:15.5px;letter-spacing:0}
+html.flat.lt .page-content,html.flat.lt .section-view,html.flat.lt .wrapper,html.flat.lt #content{background:#07080a!important}
+/* ลดความแต่งตัว: ไม่มีเงา ไม่มีเบลอ ไม่มีตัวพิมพ์ใหญ่/ตัวห่าง */
+html.flat.lt *{text-shadow:none!important}
+html.flat.lt .card,html.flat.lt .stat-card,html.flat.lt .modal-content,html.flat.lt .settings-card,html.flat.lt [class*="-card"]{box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html.flat.lt .card,html.flat.lt .stat-card,html.flat.lt .settings-card{background:#000000!important;border:1px solid #14161b!important;border-radius:8px!important}
+html.flat.lt .stat-title,html.flat.lt .form-label,html.flat.lt .table thead th,html.flat.lt .badge{text-transform:none!important;letter-spacing:0!important}
+html.flat.lt .stat-value{color:#d6dbe7!important}
+html.flat.lt .table thead th{background:#040506!important;color:#878e9c!important;font-size:.85rem!important;font-weight:600!important;border-bottom:1px solid #14161b!important}
+html.flat.lt .table>tbody>tr>*{border-color:#0d0f13!important}
+html.flat.lt .form-control,html.flat.lt .form-select{background:#000000!important;border:1px solid #14161b!important;border-radius:6px!important;box-shadow:none!important}
+html.flat.lt .btn{box-shadow:none!important;border-radius:6px!important;letter-spacing:0!important;text-transform:none!important}
+html.flat.lt .nav-scan-btn{background:#76a2ff!important;box-shadow:none!important;text-transform:none!important;letter-spacing:0!important}
+/* แถบบน: พื้นเรียบ เส้นบางล่าง */
+html.flat.lt .navbar{background:#000000!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-bottom:1px solid #14161b!important;box-shadow:none!important}
+/* เมนูซ้าย (จอ >= 992px): แทนเมนูบน */
+@media (min-width:992px){
+  html.flat.lt .topnav-menu{display:none!important}
+  html.flat.lt #sidebar{display:flex!important;width:232px!important;background:#000000!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-right:1px solid #14161b!important;padding:14px 10px!important;gap:4px!important}
+  html.flat.lt #sidebar.collapsed{width:70px!important}
+  html.flat.lt #content,html.flat.lt #content.active{width:calc(100% - 232px)!important;margin-left:232px!important;padding-left:0!important}
+  html.flat.lt #content.collapsed-sidebar,html.flat.lt #content.active.collapsed-sidebar{width:calc(100% - 70px)!important;margin-left:70px!important}
+}
+html.flat.lt #sidebar .sidebar-logo span,html.flat.lt #sidebar .sys-name-display{color:#d6dbe7!important}
+html.flat.lt #sidebar ul li a{height:38px;border-left:none!important;border-radius:6px!important;color:#a2acba!important;font-size:1rem!important;font-weight:500!important;transform:none!important;box-shadow:none!important}
+html.flat.lt #sidebar ul li a i{color:#878e9c!important;font-size:1rem!important}
+html.flat.lt #sidebar ul li a:hover{background:#0a0b0e!important;color:#d6dbe7!important;transform:none!important}
+html.flat.lt #sidebar ul li a.active{background:#090d1a!important;color:#76a2ff!important;font-weight:600!important}
+html.flat.lt #sidebar ul li a.active i{color:#76a2ff!important}
+html.flat.lt #sidebar .sidebar-group-title{color:#878e9c!important;text-transform:none!important;letter-spacing:0!important;font-size:.85rem!important;font-weight:600!important;margin-top:12px}
+/* ปุ่มสลับโหมดเรียบ */
+.flat-toggle-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border-color);background:transparent;color:var(--text-muted);border-radius:6px;padding:6px 12px;font-size:.9rem;cursor:pointer}
+html.flat.lt .flat-toggle-btn{color:#76a2ff;border-color:#76a2ff}
