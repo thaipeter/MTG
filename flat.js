@@ -30,13 +30,18 @@
     var o = { title: a }; if (b != null) o.text = b; if (c) o.icon = c; return o;
   }
   function plain(h) { return String(h || '').replace(/<[^>]*>/g, ''); }
+  // การกระทำเสี่ยง (ลบ/ล้างทั้งหมด/ปิดงวด/กู้คืน/ตัดหรือปรับสต็อก/เปลี่ยนสิทธิ์) ให้คงเป็นกล่องกลางจอ
+  var DANGER = /ล้าง|ลบ.*(ถาวร|ทั้งหมด)|ถาวร|ทั้งหมด|เลิกทำ|รวมรายการ|ปิดเดือน|ปิดรอบ|ปิดเฉพาะ|ปิดคีย์|Archive|กู้คืนข้อมูล|ปรับยอด|ปรับสต็อกจริง|ตัดสต็อก|ส่งแจ้งเตือน|เปลี่ยนสิทธิ์|ผิดปกติ|รีเซ็ต|reset|ย้อนหลัง|ยืนยันรับสินค้า|ลบรายการ PO|ลบรูป/i;
+  var SAFE = /ไม่กระทบสต็อก|ไม่กระทบสินค้า|สินค้าในคลังไม่ถูกลบ|ลบออกจากโน้ตเท่านั้น/;
+  var WIPE = /ล้างประวัติ|ล้างคำขอค้างทั้งหมด/;
+  function isDanger(o) { var t = plain((o.title || '') + ' ' + (o.html != null ? o.html : (o.text || ''))); return DANGER.test(t) && !SAFE.test(t); }
   function kind(o) {
     if (o.toast || o.input || o.preConfirm || o.showLoaderOnConfirm || o.imageUrl || o.target || o.footer) return 'native';
     if (o.html && typeof o.html !== 'string') return 'native';
     var h = String(o.html || '');
     if (/<(input|select|textarea|table|ul|ol|img|canvas|pre|iframe|video)\b/i.test(h)) return 'native';
     if ((o.allowOutsideClick === false || o.allowEscapeKey === false) && o.showConfirmButton === false) return 'native';
-    if (o.showCancelButton || o.showDenyButton) return plain(h).length > 600 ? 'native' : 'confirm';
+    if (o.showCancelButton || o.showDenyButton) return (plain(h).length > 600 || isDanger(o)) ? 'danger' : 'confirm';
     if (o.showConfirmButton === false && !o.timer) return 'native';
     if (plain(h).length > 320) return 'native';
     return 'toast';
@@ -95,6 +100,10 @@
         var o = norm(a, b, c), k = kind(o);
         if (k === 'toast') return toast(o);
         if (k === 'confirm') return confirmBar(o);
+        if (k === 'danger' && WIPE.test(plain(o.title || '')) && !o.input) {
+          var o2 = Object.assign({}, o, { input: 'text', inputPlaceholder: 'พิมพ์ "ยืนยัน" เพื่อดำเนินการต่อ', inputValidator: function (v) { return String(v || '').trim() === 'ยืนยัน' ? undefined : 'ต้องพิมพ์คำว่า "ยืนยัน" ให้ตรงก่อน'; }, confirmButtonColor: '#dc2626' });
+          return orig(o2);
+        }
       }
     } catch (e) { }
     return orig.apply(Swal, arguments);
