@@ -3537,6 +3537,17 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                     </div>
                 </div>
 
+                <div id="bulkReceive" class="section-view">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                        <div><h3 class="fw-bold mb-1"><i class="fas fa-file-excel text-success me-2"></i>รับเข้าจากไฟล์ Excel/CSV</h3><p class="text-muted small mb-0">ตรวจชื่อ/SKU/SAP กับฐานข้อมูลก่อน แล้วค่อยยืนยันรับเข้า</p></div>
+                        <button class="btn btn-outline-secondary btn-sm" onclick="brClose()"><i class="fas fa-arrow-left me-1"></i> กลับ</button>
+                    </div>
+                    <div id="brAlert"></div>
+                    <div id="brAsk" style="display:none"></div>
+                    <div class="table-container p-3"><div id="brBody"></div></div>
+                    <div id="brFoot" class="d-flex flex-wrap gap-2 align-items-center justify-content-end py-3" style="position:sticky;bottom:0;z-index:5"></div>
+                </div>
+
                 <div id="qrManagement" class="section-view">
                     <div class="table-container p-0 overflow-hidden bg-white">
                         <ul class="nav nav-tabs px-4 pt-3 border-bottom-0" style="background:transparent!important;" role="tablist">
@@ -9898,18 +9909,22 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
             return Object.keys(res).map(k => res[k]).sort((p, q) => q.score - p.score).slice(0, 5);
         }
         function brOpen() {
-            if (!document.getElementById('brModal')) {
-                const d = document.createElement('div');
-                d.innerHTML = '<div class="modal fade" id="brModal" tabindex="-1" data-bs-backdrop="static"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content">' +
-                    '<div class="modal-header"><h5 class="modal-title fw-bold"><i class="fas fa-file-excel text-success me-2"></i>รับเข้าจากไฟล์ Excel/CSV</h5><button type="button" class="btn-close" onclick="brClose()"></button></div>' +
-                    '<div class="modal-body" id="brBody"></div><div class="modal-footer" id="brFoot"></div></div></div></div>';
-                document.body.appendChild(d.firstChild);
-            }
-            _br.modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('brModal'));
+            let prev = 'transactionsInOut'; try { prev = sessionStorage.getItem('last_section') || prev; } catch (e) { }
+            _br.prev = prev === 'bulkReceive' ? 'transactionsInOut' : prev;
             _br.rows = []; _br.file = ''; _br.filter = 'all'; _br.running = false;
-            brRenderStart(); _br.modal.show();
+            brRenderStart(); goTo('bulkReceive'); window.scrollTo(0, 0);
         }
-        function brClose() { if (_br.running) return; _br.modal.hide(); }
+        function brClose() { if (_br.running) return; _br.rows.forEach(r => { if (r.imgUrl) try { URL.revokeObjectURL(r.imgUrl); } catch (e) { } }); goTo(_br.prev || 'transactionsInOut'); }
+        function brAlert(msg, type) { const el = document.getElementById('brAlert'); if (el) el.innerHTML = msg ? '<div class="alert alert-' + (type || 'warning') + ' py-2">' + msg + '</div>' : ''; }
+        function brAsk(html, okT, noT) {
+            return new Promise(res => {
+                const el = document.getElementById('brAsk'); el.style.display = '';
+                el.innerHTML = '<div class="alert alert-warning mb-3">' + html + '<div class="mt-2 d-flex gap-2"><button class="btn btn-success fw-bold" id="brAskY">' + okT + '</button><button class="btn btn-outline-secondary" id="brAskN">' + (noT || 'ยกเลิก') + '</button></div></div>';
+                el.scrollIntoView({ block: 'nearest' });
+                document.getElementById('brAskY').onclick = () => { el.style.display = 'none'; el.innerHTML = ''; res(true); };
+                document.getElementById('brAskN').onclick = () => { el.style.display = 'none'; el.innerHTML = ''; res(false); };
+            });
+        }
         function brRenderStart() {
             document.getElementById('brBody').innerHTML =
                 '<p class="mb-2">เลือกไฟล์ที่มีคอลัมน์ <b>SKU</b> (รหัสในระบบ), <b>SAP CODE</b> (ตรงกับ Part No.), <b>ชื่อสินค้า</b>, <b>จำนวน</b>, <b>หน่วย</b></p>' +
@@ -9926,7 +9941,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
         function brPick(inp) {
             const f = inp.files && inp.files[0]; if (!f) return;
             const rd = new FileReader();
-            rd.onload = e => { try { brParse(new Uint8Array(e.target.result), f.name); } catch (err) { Swal.fire({ icon: 'error', title: 'อ่านไฟล์ไม่สำเร็จ', text: String(err && err.message || err) }); } };
+            rd.onload = e => { try { brParse(new Uint8Array(e.target.result), f.name); } catch (err) { brAlert('อ่านไฟล์ไม่สำเร็จ: ' + escapeHtml(String(err && err.message || err)), 'danger'); } };
             rd.readAsArrayBuffer(f);
         }
         function brParse(buf, fname) {
@@ -9940,7 +9955,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                 const m = {}; (aoa[r] || []).forEach((c, i) => { const t = String(c).trim(); for (const k in cols) if (m[k] == null && cols[k].test(t)) m[k] = i; });
                 if (m.qty != null && (m.sku != null || m.sap != null || m.name != null)) { hr = r; map = m; break; }
             }
-            if (hr < 0) return Swal.fire({ icon: 'error', title: 'ไม่พบหัวคอลัมน์', text: 'ต้องมีคอลัมน์ "จำนวน" และอย่างน้อย 1 คอลัมน์จาก SKU / SAP CODE / ชื่อสินค้า' });
+            if (hr < 0) return brAlert('ไม่พบหัวคอลัมน์: ต้องมีคอลัมน์ "จำนวน" และอย่างน้อย 1 คอลัมน์จาก SKU / SAP CODE / ชื่อสินค้า', 'danger');
             const all = (allData.items || []).concat(allData.tools || []);
             const byCode = {}, byPart = {};
             all.forEach(i => { byCode[String(i.code || '').toUpperCase()] = i; _brKeys(i).forEach(k => (byPart[k] = byPart[k] || []).push(i)); });
@@ -9978,8 +9993,8 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                 if (seen[key]) { o.notes.push('ซ้ำในไฟล์ (เหมือนแถว ' + seen[key] + ')'); if (o.status === 'ok' || o.status === 'found') o.status = 'warn'; o.on = false; } else seen[key] = o.line;
                 rows.push(o);
             }
-            if (!rows.length) return Swal.fire({ icon: 'info', title: 'ไม่มีข้อมูล', text: 'ไม่พบแถวข้อมูลใต้หัวคอลัมน์' });
-            _br.rows = rows; _br.file = fname; _br.filter = 'all'; _br.useImg = true; brRenderPreview(); brAttachImages(buf);
+            if (!rows.length) return brAlert('ไม่พบแถวข้อมูลใต้หัวคอลัมน์', 'info');
+            _br.rows = rows; _br.file = fname; _br.filter = 'all'; _br.useImg = true; brAlert(''); brRenderPreview(); brAttachImages(buf);
         }
         function brRenderPreview() {
             const R = _br.rows, cnt = s => R.filter(r => r.status === s).length;
@@ -9998,7 +10013,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                 if (r.status !== 'bad') { sel = '<select class="form-select form-select-sm" onchange="brSet(' + i + ',this.value)"><option value="">— ข้าม —</option><option value="__new__"' + (r.pick === '__new__' ? ' selected' : '') + '>➕ สร้างเป็นรายการใหม่</option>' + r.cands.map(c => '<option value="' + escapeHtml(c.code) + '"' + (c.code === r.pick ? ' selected' : '') + '>' + escapeHtml(c.code + ' · ' + c.name) + (r.info[c.code] ? ' [' + Math.round(r.info[c.code].score * 100) + '%]' : '') + '</option>').join('') + '</select>'; }
                 else sel = '<span class="text-muted">—</span>';
                 if (r.pick && r.pick !== '__new__' && (r.status === 'dup' || r.status === 'warn' || r.status === 'found')) { const c = r.cands.find(x => x.code === r.pick) || {}, f = r.info[r.pick]; sel += '<div class="small mt-1 p-1 rounded" style="background:rgba(128,128,128,.12)"><div>ในระบบ: <b>' + escapeHtml(c.code) + '</b> · ' + escapeHtml(c.name || '') + '</div><div class="text-muted">P/N ' + escapeHtml(c.partNo || '-') + ' · คงเหลือ ' + formatNumber(c.stock) + ' ' + escapeHtml(c.unit || '') + '</div><div class="text-muted">ไฟล์: ' + escapeHtml(r.sku || '-') + ' · P/N ' + escapeHtml(r.sap || '-') + ' · ' + escapeHtml(r.name) + '</div>' + (f ? '<div class="mt-1">' + f.why.map(w => '<span class="badge bg-info text-dark me-1">' + escapeHtml(w) + '</span>').join('') + '</div>' : '') + '</div>'; }
-                h += '<tr><td><input type="checkbox" class="form-check-input" id="brc' + i + '"' + (r.on && r.pick ? ' checked' : '') + (r.pick && r.status !== 'bad' ? '' : ' disabled') + ' onchange="_br.rows[' + i + '].on=this.checked;brCount()"></td><td>' + r.line + '</td><td>' + (r.imgUrl ? '<img src="' + r.imgUrl + '" loading="lazy" onclick="brShowImg(' + i + ')" style="width:44px;height:44px;object-fit:cover;border-radius:6px;cursor:pointer">' : '<span class="text-muted">—</span>') + '</td><td class="font-monospace">' + escapeHtml(r.sku) + '</td><td class="font-monospace">' + escapeHtml(r.sap) + '</td><td>' + escapeHtml(r.name) + '</td><td class="text-end fw-bold">' + r.qty + ' ' + escapeHtml(r.unit) + '</td><td style="min-width:220px">' + sel + '</td><td><span class="badge bg-' + col + '">' + lab + '</span>' + (r.notes.length ? '<div class="small text-muted mt-1">' + r.notes.map(escapeHtml).join('<br>') + '</div>' : '') + '</td></tr>';
+                h += '<tr><td><input type="checkbox" class="form-check-input" id="brc' + i + '"' + (r.on && r.pick ? ' checked' : '') + (r.pick && r.status !== 'bad' ? '' : ' disabled') + ' onchange="_br.rows[' + i + '].on=this.checked;brCount()"></td><td>' + r.line + '</td><td>' + (r.imgUrl ? '<img id="brimg' + i + '" src="' + r.imgUrl + '" loading="lazy" onclick="brShowImg(' + i + ')" style="width:44px;height:44px;object-fit:cover;border-radius:6px;cursor:pointer">' : '<span class="text-muted">—</span>') + '</td><td class="font-monospace">' + escapeHtml(r.sku) + '</td><td class="font-monospace">' + escapeHtml(r.sap) + '</td><td>' + escapeHtml(r.name) + '</td><td class="text-end fw-bold">' + r.qty + ' ' + escapeHtml(r.unit) + '</td><td style="min-width:220px">' + sel + '</td><td><span class="badge bg-' + col + '">' + lab + '</span>' + (r.notes.length ? '<div class="small text-muted mt-1">' + r.notes.map(escapeHtml).join('<br>') + '</div>' : '') + '</td></tr>';
             });
             h += '</tbody></table></div>';
             document.getElementById('brBody').innerHTML = h;
@@ -10011,7 +10026,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
         function brCount() { const n = _br.rows.filter(r => r.on && r.pick).length, q = _br.rows.filter(r => r.on && r.pick).reduce((s, r) => s + r.qty, 0); const b = document.getElementById('brGo'); if (b) { b.disabled = !n; const nn = _br.rows.filter(r => r.on && r.pick === '__new__').length; b.innerHTML = '<i class="fas fa-check me-1"></i>ยืนยัน ' + n + ' รายการ' + (nn ? ' (สร้างใหม่ ' + nn + ')' : '') + ' · รวม ' + formatNumber(q) + ' ชิ้น'; } }
         function brExportIssues() {
             const rows = _br.rows.filter(r => r.status !== 'ok').map(r => ({ 'แถว': r.line, 'สถานะ': r.status, 'SKU': r.sku, 'SAP CODE': r.sap, 'ชื่อ': r.name, 'จำนวน': r.qty, 'หน่วย': r.unit, 'หมายเหตุ': r.notes.join(' | ') }));
-            if (!rows.length) return Swal.fire({ icon: 'info', title: 'ไม่มีรายการที่มีปัญหา' });
+            if (!rows.length) return brAlert('ไม่มีรายการที่มีปัญหา', 'info');
             const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'ปัญหา'); XLSX.writeFile(wb, 'รับเข้าจากไฟล์_รายการที่มีปัญหา.xlsx');
         }
         // ===== ดึงรูปที่ฝังในไฟล์ Excel (รูปลอย และรูปแบบ "วางในเซลล์") =====
@@ -10068,7 +10083,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                 _br.imgN = n; if (n && _br.buf === buf) brRenderPreview();
             } catch (e) { console.warn('extract images', e); }
         }
-        function brShowImg(i) { const r = _br.rows[i]; if (r && r.imgUrl) Swal.fire({ title: r.name || r.sku, imageUrl: r.imgUrl, showConfirmButton: false, showCloseButton: true, width: 600 }); }
+        function brShowImg(i) { const im = document.getElementById('brimg' + i); if (!im) return; const big = im.dataset.big === '1'; im.dataset.big = big ? '0' : '1'; im.style.width = im.style.height = big ? '44px' : '180px'; }
         async function _brToB64(blob) {
             const bmp = await (window.createImageBitmap ? createImageBitmap(blob) : new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(blob); }));
             const w = bmp.width || bmp.naturalWidth, h = bmp.height || bmp.naturalHeight, k = Math.min(1, 800 / Math.max(w, h)), cv = document.createElement('canvas');
@@ -10081,18 +10096,27 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
             await Promise.all([w(), w(), w()]); return { ok, fail };
         }
         // ตั้งค่าสำหรับสร้างรายการใหม่จากไฟล์ (ประเภท/หมวดหมู่/Min/ที่เก็บ)
-        async function brNewOpts(n, o0) {
+        function brNewOpts(n, o0) {
             o0 = o0 || { type: 'Items', cat: '', min: 0, loc: '' };
-            let goPick = false;
-            const r = await Swal.fire({ title: 'สร้างรายการใหม่ ' + n + ' รายการ', showCancelButton: true, confirmButtonText: 'ถัดไป', cancelButtonText: 'ยกเลิก',
-                html: '<div class="text-start small"><label class="fw-bold">ประเภท</label><select id="brnType" class="form-select mb-2"><option value="Items"' + (o0.type === 'Items' ? ' selected' : '') + '>อะไหล่ (Items)</option><option value="Tools"' + (o0.type === 'Tools' ? ' selected' : '') + '>เครื่องมือ (Tools)</option></select>' +
-                    '<label class="fw-bold">หมวดหมู่ (ใช้กับทุกรายการที่สร้างใหม่)</label><div id="brnCat" class="form-control mb-2" style="cursor:pointer">' + (o0.cat ? escapeHtml(o0.cat) : '<span class="text-muted">แตะเพื่อเลือกหมวดหมู่</span>') + '</div>' +
-                    '<div class="row g-2"><div class="col"><label class="fw-bold">จุดสั่งซื้อ (Min)</label><input id="brnMin" type="number" class="form-control" value="' + o0.min + '"></div><div class="col"><label class="fw-bold">ตำแหน่งเก็บ</label><input id="brnLoc" class="form-control" value="' + escapeHtml(o0.loc) + '"></div></div>' +
-                    '<div class="text-muted mt-2">รหัส: ใช้ SKU จากไฟล์ถ้ารูปแบบถูกและยังไม่มีในระบบ ไม่งั้นออกรหัสใหม่ตามหมวด · SAP CODE เก็บเป็น Part No. · ยอดตั้งต้น = จำนวนในไฟล์</div></div>',
-                didOpen: pop => { pop.querySelector('#brnCat').addEventListener('click', () => { goPick = true; o0.type = pop.querySelector('#brnType').value; o0.min = parseFloat(pop.querySelector('#brnMin').value) || 0; o0.loc = pop.querySelector('#brnLoc').value.trim(); Swal.close(); }); },
-                preConfirm: () => { const v = id => document.getElementById(id); if (!o0.cat) { Swal.showValidationMessage('กรุณาเลือกหมวดหมู่'); return false; } return { type: v('brnType').value, cat: o0.cat, min: parseFloat(v('brnMin').value) || 0, loc: v('brnLoc').value.trim() }; } });
-            if (goPick) return new Promise(res => ntdPickCat(o0.cat, cat => { o0.cat = cat; res(brNewOpts(n, o0)); }));
-            return r.isConfirmed ? r.value : null;
+            return new Promise(res => {
+                const el = document.getElementById('brAsk'); el.style.display = '';
+                const draw = () => {
+                    const cats = ntdCatList();
+                    el.innerHTML = '<div class="alert alert-info mb-3"><div class="fw-bold mb-2">สร้างรายการใหม่ ' + n + ' รายการ — ตั้งค่าที่ใช้กับทุกรายการ</div>' +
+                        '<div class="row g-2 mb-2"><div class="col-md-3"><label class="small fw-bold">ประเภท</label><select id="brnType" class="form-select form-select-sm"><option value="Items"' + (o0.type === 'Items' ? ' selected' : '') + '>อะไหล่ (Items)</option><option value="Tools"' + (o0.type === 'Tools' ? ' selected' : '') + '>เครื่องมือ (Tools)</option></select></div>' +
+                        '<div class="col-md-3"><label class="small fw-bold">จุดสั่งซื้อ (Min)</label><input id="brnMin" type="number" class="form-control form-control-sm" value="' + o0.min + '"></div>' +
+                        '<div class="col-md-6"><label class="small fw-bold">ตำแหน่งเก็บ</label><input id="brnLoc" class="form-control form-control-sm" value="' + escapeHtml(o0.loc) + '"></div></div>' +
+                        '<label class="small fw-bold">หมวดหมู่ <span class="text-muted fw-normal">(เลือก หรือพิมพ์ชื่อใหม่)</span></label><div class="mb-2" style="max-height:140px;overflow-y:auto">' + cats.map((c, i) => '<button type="button" class="btn btn-sm ' + (c === o0.cat ? 'btn-warning' : 'btn-outline-primary') + ' m-1" data-i="' + i + '">' + escapeHtml(c) + '</button>').join('') + '</div>' +
+                        '<input id="brnCat" class="form-control form-control-sm mb-2" placeholder="หมวดหมู่ที่เลือก / พิมพ์ชื่อใหม่" value="' + escapeHtml(o0.cat) + '">' +
+                        '<div class="small text-muted mb-2">รหัส: ใช้ SKU จากไฟล์ถ้ารูปแบบถูกและยังไม่มีในระบบ ไม่งั้นออกรหัสใหม่ตามหมวด · SAP CODE เก็บเป็น Part No. · ยอดตั้งต้น = จำนวนในไฟล์</div>' +
+                        '<div class="d-flex gap-2"><button class="btn btn-success fw-bold" id="brnOk">ถัดไป</button><button class="btn btn-outline-secondary" id="brnNo">ยกเลิก</button></div></div>';
+                    const read = () => { const v = id => document.getElementById(id); o0.type = v('brnType').value; o0.min = parseFloat(v('brnMin').value) || 0; o0.loc = v('brnLoc').value.trim(); o0.cat = v('brnCat').value.trim(); };
+                    el.querySelectorAll('button[data-i]').forEach(b => b.onclick = () => { read(); o0.cat = cats[parseInt(b.dataset.i, 10)]; draw(); });
+                    document.getElementById('brnOk').onclick = () => { read(); if (!o0.cat) { brAlert('กรุณาเลือกหรือพิมพ์หมวดหมู่', 'warning'); return; } brAlert(''); el.style.display = 'none'; el.innerHTML = ''; res({ type: o0.type, cat: o0.cat, min: o0.min, loc: o0.loc }); };
+                    document.getElementById('brnNo').onclick = () => { el.style.display = 'none'; el.innerHTML = ''; res(null); };
+                };
+                draw(); el.scrollIntoView({ block: 'nearest' });
+            });
         }
         async function brCreateNew(rows, o, rk) {
             const fail = [];
@@ -10134,8 +10158,8 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
             const rk = 'รับเข้าจากไฟล์ ' + _br.file;
             const done = new Set((allData.history || []).filter(h => String(h.remark || '').indexOf(rk) === 0).map(h => String(h.code)));
             const again = sel.filter(r => done.has(r.pick)).length + newRows.filter(r => r.sku && done.has(r.sku)).length;
-            const ok = await Swal.fire({ icon: again ? 'warning' : 'question', title: 'ยืนยัน ' + sel0.length + ' รายการ?', html: 'รับเข้ารายการเดิม ' + sel.length + ' · สร้างรายการใหม่ ' + newRows.length + '<br>รวม ' + formatNumber(tot) + ' ชิ้น<br>' + (again ? '<b style="color:#d97706">⚠️ ' + again + ' รายการเคยรับเข้าจากไฟล์ชื่อเดียวกันนี้แล้ว — อาจซ้ำ</b><br>' : '') + '<small>เมื่อยืนยันแล้วจะเพิ่มยอดสต็อกทันที</small>', showCancelButton: true, confirmButtonText: 'ยืนยัน รับเข้า', cancelButtonText: 'กลับไปตรวจ', confirmButtonColor: '#16a34a' });
-            if (!ok.isConfirmed) return;
+            const ok = await brAsk('<b>ยืนยัน ' + sel0.length + ' รายการ?</b><br>รับเข้ารายการเดิม ' + sel.length + ' · สร้างรายการใหม่ ' + newRows.length + '<br>รวม ' + formatNumber(tot) + ' ชิ้น<br>' + (again ? '<b style="color:#d97706">⚠️ ' + again + ' รายการเคยรับเข้าจากไฟล์ชื่อเดียวกันนี้แล้ว — อาจซ้ำ</b><br>' : '') + '<small>เมื่อยืนยันแล้วจะเพิ่มยอดสต็อกทันที</small>', 'ยืนยัน รับเข้า', 'กลับไปตรวจ');
+            if (!ok) return;
             _br.running = true;
             const foot = document.getElementById('brFoot'); foot.innerHTML = '<div class="w-100"><div class="progress mb-1"><div class="progress-bar bg-success" id="brBar" style="width:0%"></div></div><div class="small text-muted" id="brProg">เริ่มต้น...</div></div>';
             let okNew = 0; const failNew = [];
@@ -10169,9 +10193,9 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
             try { loadData(true); } catch (e) { }
             sel0.forEach(r => { if (r.done) { r.on = false; r.pick = ''; r.status = 'done'; } });
             let msg = '<b>สำเร็จ ' + okN + ' รายการ</b>' + imgMsg + pnMsg; if (failN) msg += '<br><span style="color:#dc2626">ล้มเหลว ' + failN + ' รายการ (แถว ' + fails.map(f => f.line).join(', ') + ')</span><br><small>' + escapeHtml(fails[0].err) + '</small>';
-            await Swal.fire({ icon: failN ? 'warning' : 'success', title: failN ? 'เสร็จบางส่วน' : 'รับเข้าเสร็จสิ้น', html: msg });
-            if (failN) { _br.rows = _br.rows.filter(r => r.status !== 'done'); _br.rows.forEach(r => { if (fails.includes(r)) { r.on = true; r.notes.push('ล้มเหลว: ' + r.err); r.status = 'warn'; } }); brRenderPreview(); }
-            else brClose();
+            if (failN) { _br.rows = _br.rows.filter(r => r.status !== 'done'); _br.rows.forEach(r => { if (fails.includes(r)) { r.on = true; r.notes.push('ล้มเหลว: ' + r.err); r.status = 'warn'; } }); }
+            document.getElementById('brBody').innerHTML = '<div class="text-center py-4"><div style="font-size:42px">' + (failN ? '⚠️' : '✅') + '</div><h4 class="fw-bold">' + (failN ? 'เสร็จบางส่วน' : 'รับเข้าเสร็จสิ้น') + '</h4><div>' + msg + '</div></div>';
+            document.getElementById('brFoot').innerHTML = (failN ? '<button class="btn btn-warning fw-bold" onclick="brRenderPreview()">ตรวจรายการที่ล้มเหลว (' + failN + ')</button>' : '') + '<button class="btn btn-success fw-bold" onclick="brClose()">เสร็จ — กลับ</button>';
         }
 
         function renderMonthlyOrders(damagedItems, lowItems, pos) {
