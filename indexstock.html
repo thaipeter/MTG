@@ -10108,7 +10108,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                         '<div class="col-md-6"><label class="small fw-bold">ตำแหน่งเก็บ</label><input id="brnLoc" class="form-control form-control-sm" value="' + escapeHtml(o0.loc) + '"></div></div>' +
                         '<label class="small fw-bold">หมวดหมู่ <span class="text-muted fw-normal">(เลือก หรือพิมพ์ชื่อใหม่)</span></label><div class="mb-2" style="max-height:140px;overflow-y:auto">' + cats.map((c, i) => '<button type="button" class="btn btn-sm ' + (c === o0.cat ? 'btn-warning' : 'btn-outline-primary') + ' m-1" data-i="' + i + '">' + escapeHtml(c) + '</button>').join('') + '</div>' +
                         '<input id="brnCat" class="form-control form-control-sm mb-2" placeholder="หมวดหมู่ที่เลือก / พิมพ์ชื่อใหม่" value="' + escapeHtml(o0.cat) + '">' +
-                        '<div class="small text-muted mb-2">รหัส: ใช้ SKU จากไฟล์ถ้ารูปแบบถูกและยังไม่มีในระบบ ไม่งั้นออกรหัสใหม่ตามหมวด · SAP CODE เก็บเป็น Part No. · ยอดตั้งต้น = จำนวนในไฟล์</div>' +
+                        '<div class="small text-muted mb-2">รหัสสินค้า: ออกให้ใหม่ตามรหัสบังคับของหมวดหมู่ที่เลือก (ไม่ใช้ SKU จากไฟล์) · SKU ในไฟล์เก็บไว้ในหมายเหตุ · SAP CODE เก็บเป็น Part No. · ยอดตั้งต้น = จำนวนในไฟล์</div>' +
                         '<div class="d-flex gap-2"><button class="btn btn-success fw-bold" id="brnOk">ถัดไป</button><button class="btn btn-outline-secondary" id="brnNo">ยกเลิก</button></div></div>';
                     const read = () => { const v = id => document.getElementById(id); o0.type = v('brnType').value; o0.min = parseFloat(v('brnMin').value) || 0; o0.loc = v('brnLoc').value.trim(); o0.cat = v('brnCat').value.trim(); };
                     el.querySelectorAll('button[data-i]').forEach(b => b.onclick = () => { read(); o0.cat = cats[parseInt(b.dataset.i, 10)]; draw(); });
@@ -10128,7 +10128,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                 const todo = [];
                 rows.forEach(r => {
                     if (haveName.has(_brNorm(r.name)) || (r.sap && (havePart.has(r.sap.toUpperCase()) || haveNo.has(_brNK(r.sap)))) || (r.sku && haveNo.has(_brNK(r.sku)) && !haveCode.has(r.sku.toUpperCase()))) { r.err = 'มีรายการนี้ในระบบแล้ว (ชื่อ/เลข SAP/SKU ซ้ำ) — ข้ามเพื่อกันซ้ำ'; fail.push(r); return; }
-                    const sk = r.sku.toUpperCase(); r.newCode = (/^[A-Z]{1,4}(-\d+)+$/.test(sk) && !haveCode.has(sk)) ? sk : ''; if (r.newCode) haveCode.add(sk); todo.push(r);
+                    r.newCode = ''; todo.push(r); /* รหัสสินค้าออกตามหมวดหมู่เสมอ ไม่ใช้ SKU จากไฟล์ */
                 });
                 if (todo.some(r => !r.newCode)) {
                     const res = await _ntdCall('webGetNextCode', [{ prefix: ntdPrefixFor(o.type, o.cat) }]);
@@ -10139,7 +10139,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                 for (let i = 0; i < todo.length; i += 25) {
                     const chunk = todo.slice(i, i + 25);
                     try {
-                        await _ntdCall('webAddNewItems', [chunk.map(r => ({ type: o.type, category: o.cat, code: r.newCode, name: r.name || r.sku || r.sap, unit: r.unit || 'ชิ้น', min: o.min, qty: r.qty, price: '', location: o.loc, partNo: r.sap || '', remark: 'สร้างใหม่จาก' + rk.replace('รับเข้า', ''), user: currentUserProfile.name, userId: currentUserProfile.uid }))]);
+                        await _ntdCall('webAddNewItems', [chunk.map(r => ({ type: o.type, category: o.cat, code: r.newCode, name: r.name || r.sku || r.sap, unit: r.unit || 'ชิ้น', min: o.min, qty: r.qty, price: '', location: o.loc, partNo: r.sap || '', remark: 'สร้างใหม่จาก' + rk.replace('รับเข้า', '') + (r.sku ? ' | SKU: ' + r.sku : ''), user: currentUserProfile.name, userId: currentUserProfile.uid }))]);
                         chunk.forEach(r => { r.done = true; ok++; });
                     } catch (e) { chunk.forEach(r => { r.err = String(e && e.message || e); fail.push(r); }); }
                     document.getElementById('brProg').textContent = 'สร้างรายการใหม่ ' + Math.min(i + 25, todo.length) + '/' + todo.length;
