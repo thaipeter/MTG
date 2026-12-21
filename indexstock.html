@@ -9878,11 +9878,22 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
             if (dg(a) !== dg(b)) sc *= 0.6;
             return sc;
         }
+        function _brNK(s) { return String(s == null ? '' : s).toUpperCase().replace(/\s+/g, ''); }
+        // คีย์ที่ใช้ระบุรายการ: รหัส, Part No., เลขยาวและรหัสแบบ XX-00-000 ที่ฝังอยู่ในชื่อ/หมายเหตุ (ข้อมูลจริงส่วนใหญ่เก็บเลข SAP ไว้ในชื่อ)
+        function _brKeys(i) {
+            const k = new Set(); if (i.code) k.add(_brNK(i.code));
+            String(i.partNo || '').split(/[,;\/\s]+/).forEach(x => { if (x) k.add(_brNK(x)); });
+            const t = String(i.name || '') + ' ' + String(i.remark || '');
+            (t.match(/\d{8,}/g) || []).forEach(x => k.add(x));
+            (t.match(/[A-Za-z]{1,4}-\d+(?:-\d+)+/g) || []).forEach(x => k.add(_brNK(x)));
+            return k;
+        }
         // หารายการที่น่าจะเป็นตัวเดียวกัน พร้อมเหตุผลและคะแนน
         function _brFind(sku, sap, name, all, byPart, exclude) {
             const res = {};
             const add = (it, why, sc) => { if (exclude && it.code === exclude) return; const r = res[it.code] || (res[it.code] = { it, why: [], score: 0 }); r.why.push(why); r.score = Math.max(r.score, sc); };
-            if (sap) (byPart[sap.toUpperCase()] || []).forEach(it => add(it, 'SAP CODE = Part No. ตรงกัน', 1));
+            if (sap) (byPart[_brNK(sap)] || []).forEach(it => add(it, 'เลข SAP นี้มีอยู่ในชื่อ/Part No. ของรายการนี้', 1));
+            if (sku) (byPart[_brNK(sku)] || []).forEach(it => add(it, 'รหัส SKU นี้มีอยู่ใน Part No./ชื่อของรายการนี้', 1));
             if (name) all.forEach(it => { const s = _brSim(name, it.name); if (s >= 0.6) add(it, s >= 0.99 ? 'ชื่อเหมือนกัน (ไม่นับเว้นวรรค/ตัวพิมพ์)' : 'ชื่อคล้ายกัน ' + Math.round(s * 100) + '%', s); });
             return Object.keys(res).map(k => res[k]).sort((p, q) => q.score - p.score).slice(0, 5);
         }
@@ -9932,7 +9943,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
             if (hr < 0) return Swal.fire({ icon: 'error', title: 'ไม่พบหัวคอลัมน์', text: 'ต้องมีคอลัมน์ "จำนวน" และอย่างน้อย 1 คอลัมน์จาก SKU / SAP CODE / ชื่อสินค้า' });
             const all = (allData.items || []).concat(allData.tools || []);
             const byCode = {}, byPart = {};
-            all.forEach(i => { byCode[String(i.code || '').toUpperCase()] = i; const p = String(i.partNo || '').trim().toUpperCase(); if (p) (byPart[p] = byPart[p] || []).push(i); });
+            all.forEach(i => { byCode[String(i.code || '').toUpperCase()] = i; _brKeys(i).forEach(k => (byPart[k] = byPart[k] || []).push(i)); });
             const g = (row, k) => map[k] == null ? '' : String(row[map[k]] == null ? '' : row[map[k]]).trim();
             const rows = [], seen = {};
             for (let r = hr + 1; r < aoa.length; r++) {
@@ -9942,25 +9953,29 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                 const o = { line: r + 1 + off0, sku, sap, name, unit, qty, cands: [], info: {}, pick: '', notes: [], status: '', on: false };
                 if (!(qty > 0) || !Number.isInteger(qty)) { o.status = 'bad'; o.notes.push('จำนวนไม่ถูกต้อง: "' + qtyRaw + '" (ต้องเป็นจำนวนเต็มมากกว่า 0)'); rows.push(o); continue; }
                 const a = sku ? byCode[sku.toUpperCase()] : null;
-                const b = sap ? (byPart[sap.toUpperCase()] || []) : [];
+                const b = sap ? (byPart[_brNK(sap)] || []) : [];
                 if (a) {
                     o.cands.push(a);
-                    const ap = String(a.partNo || '').trim();
-                    if (sap && ap && ap.toUpperCase() !== sap.toUpperCase()) o.notes.push('SAP CODE ในไฟล์ (' + sap + ') ไม่ตรงกับ Part No. ในระบบ (' + ap + ')');
+                    const ak = _brKeys(a), aLong = Array.from(ak).filter(x => /^\d{8,}$/.test(x));
+                    if (sap && aLong.length && !ak.has(_brNK(sap))) o.notes.push('SAP CODE ในไฟล์ (' + sap + ') ไม่ตรงกับเลขในระบบ (' + aLong.join(', ') + ')');
                     const other = b.filter(x => x.code !== a.code); if (other.length) o.notes.push('SAP CODE นี้ไปตรงกับรายการอื่นด้วย: ' + other.map(x => x.code).join(', '));
                     if (name && _brSim(name, a.name) < 0.4) o.notes.push('ชื่อไม่ใกล้เคียง: ไฟล์ "' + name + '" / ระบบ "' + a.name + '"');
                     o.status = o.notes.length ? 'warn' : 'ok'; o.pick = a.code; o.on = o.status === 'ok';
                     if (o.status === 'warn') _brFind(sku, sap, name, all, byPart, a.code).forEach(f => { o.cands.push(f.it); o.info[f.it.code] = f; });
                 } else {
                     _brFind(sku, sap, name, all, byPart).forEach(f => { o.cands.push(f.it); o.info[f.it.code] = f; });
-                    if (o.cands.length) {
+                    const strong = o.cands.filter(c => o.info[c.code].score >= 1);
+                    if (strong.length === 1) {
+                        const c0 = strong[0]; o.cands = [c0].concat(o.cands.filter(x => x !== c0)); o.status = 'found'; o.pick = c0.code; o.on = true;
+                        o.notes.push('พบในระบบแล้ว: ' + c0.code + ' (' + o.info[c0.code].why[0] + ') — จะรับเข้ารายการนี้ ไม่สร้างซ้ำ');
+                    } else if (o.cands.length) {
                         const t = o.info[o.cands[0].code]; o.status = 'dup'; o.pick = o.cands[0].code;
                         o.notes.push((sku ? 'ไม่พบ SKU ' + sku + ' ในระบบ — ' : '') + (t.score >= 0.95 ? 'น่าจะเป็นรายการเดิม (แนะนำ ' + t.it.code + ') ตรวจแล้วติ๊กเลือก' : 'พบรายการคล้ายกัน ตรวจสอบก่อนเลือก'));
                     }
                     else { o.status = 'new'; o.pick = '__new__'; o.notes.push('ไม่พบในฐานข้อมูล — ติ๊กเพื่อสร้างเป็นรายการใหม่ (หรือข้าม)'); }
                 }
                 const key = (o.pick || sku || sap || name).toUpperCase();
-                if (seen[key]) { o.notes.push('ซ้ำในไฟล์ (เหมือนแถว ' + seen[key] + ')'); if (o.status === 'ok') o.status = 'warn'; o.on = false; } else seen[key] = o.line;
+                if (seen[key]) { o.notes.push('ซ้ำในไฟล์ (เหมือนแถว ' + seen[key] + ')'); if (o.status === 'ok' || o.status === 'found') o.status = 'warn'; o.on = false; } else seen[key] = o.line;
                 rows.push(o);
             }
             if (!rows.length) return Swal.fire({ icon: 'info', title: 'ไม่มีข้อมูล', text: 'ไม่พบแถวข้อมูลใต้หัวคอลัมน์' });
@@ -9970,18 +9985,18 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
             const R = _br.rows, cnt = s => R.filter(r => r.status === s).length;
             const chip = (k, label, c, cls) => '<button class="btn btn-sm ' + (_br.filter === k ? 'btn-' : 'btn-outline-') + cls + ' me-1 mb-1" onclick="brFilter(\'' + k + '\')">' + label + ' <b>' + c + '</b></button>';
             let h = '<div class="mb-2 small text-muted">ไฟล์: <b>' + escapeHtml(_br.file) + '</b> · ทั้งหมด ' + R.length + ' แถว</div>' +
-                '<div class="mb-2">' + chip('all', 'ทั้งหมด', R.length, 'secondary') + chip('ok', 'ตรงกัน', cnt('ok'), 'success') + chip('warn', 'ต้องตรวจสอบ', cnt('warn'), 'warning') + chip('dup', 'อาจซ้ำ (รหัสไม่ตรง)', cnt('dup'), 'warning') + chip('new', 'ไม่พบในระบบ', cnt('new'), 'danger') + chip('bad', 'ข้อมูลผิด', cnt('bad'), 'danger') + '</div>';
+                '<div class="mb-2">' + chip('all', 'ทั้งหมด', R.length, 'secondary') + chip('ok', 'ตรงกัน', cnt('ok'), 'success') + chip('found', 'พบในระบบแล้ว', cnt('found'), 'primary') + chip('warn', 'ต้องตรวจสอบ', cnt('warn'), 'warning') + chip('dup', 'อาจซ้ำ (รหัสไม่ตรง)', cnt('dup'), 'warning') + chip('new', 'ไม่พบในระบบ', cnt('new'), 'danger') + chip('bad', 'ข้อมูลผิด', cnt('bad'), 'danger') + '</div>';
             if (_br.imgN) h += '<div class="form-check mb-2"><input type="checkbox" class="form-check-input" id="brUseImg"' + (_br.useImg ? ' checked' : '') + ' onchange="_br.useImg=this.checked"><label class="form-check-label small" for="brUseImg">พบรูปในไฟล์ ' + _br.imgN + ' รูป — แนบเป็นรูปสินค้า (รายการสร้างใหม่ทุกรายการ / รายการเดิมที่ยังไม่มีรูป)</label></div>';
             if (cnt('warn') + cnt('dup')) h += '<div class="alert alert-warning py-2 small">⚠️ มีรายการที่ต้องตรวจสอบ (ซ้ำ/ไม่ตรงกัน) — ระบบ<b>ยังไม่ติ๊กเลือก</b>ให้ ต้องติ๊กเองหลังตรวจแล้ว</div>';
             h += '<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th width="36"><input type="checkbox" class="form-check-input" onchange="brAll(this.checked)"></th><th>แถว</th><th>รูป</th><th>SKU</th><th>SAP CODE</th><th>ชื่อในไฟล์</th><th class="text-end">จำนวน</th><th>รับเข้ารายการ</th><th>ผลตรวจ</th></tr></thead><tbody>';
             R.forEach((r, i) => {
                 if (_br.filter !== 'all' && r.status !== _br.filter) return;
-                const col = { ok: 'success', warn: 'warning', dup: 'warning', new: 'danger', bad: 'danger' }[r.status];
-                const lab = { ok: 'ตรงกัน', warn: 'ตรวจสอบ', dup: 'อาจซ้ำ', new: 'ไม่พบ', bad: 'ผิด' }[r.status];
+                const col = { ok: 'success', found: 'primary', warn: 'warning', dup: 'warning', new: 'danger', bad: 'danger' }[r.status];
+                const lab = { ok: 'ตรงกัน', found: 'พบแล้ว', warn: 'ตรวจสอบ', dup: 'อาจซ้ำ', new: 'ไม่พบ', bad: 'ผิด' }[r.status];
                 let sel = '';
                 if (r.status !== 'bad') { sel = '<select class="form-select form-select-sm" onchange="brSet(' + i + ',this.value)"><option value="">— ข้าม —</option><option value="__new__"' + (r.pick === '__new__' ? ' selected' : '') + '>➕ สร้างเป็นรายการใหม่</option>' + r.cands.map(c => '<option value="' + escapeHtml(c.code) + '"' + (c.code === r.pick ? ' selected' : '') + '>' + escapeHtml(c.code + ' · ' + c.name) + (r.info[c.code] ? ' [' + Math.round(r.info[c.code].score * 100) + '%]' : '') + '</option>').join('') + '</select>'; }
                 else sel = '<span class="text-muted">—</span>';
-                if (r.pick && r.pick !== '__new__' && (r.status === 'dup' || r.status === 'warn')) { const c = r.cands.find(x => x.code === r.pick) || {}, f = r.info[r.pick]; sel += '<div class="small mt-1 p-1 rounded" style="background:rgba(128,128,128,.12)"><div>ในระบบ: <b>' + escapeHtml(c.code) + '</b> · ' + escapeHtml(c.name || '') + '</div><div class="text-muted">P/N ' + escapeHtml(c.partNo || '-') + ' · คงเหลือ ' + formatNumber(c.stock) + ' ' + escapeHtml(c.unit || '') + '</div><div class="text-muted">ไฟล์: ' + escapeHtml(r.sku || '-') + ' · P/N ' + escapeHtml(r.sap || '-') + ' · ' + escapeHtml(r.name) + '</div>' + (f ? '<div class="mt-1">' + f.why.map(w => '<span class="badge bg-info text-dark me-1">' + escapeHtml(w) + '</span>').join('') + '</div>' : '') + '</div>'; }
+                if (r.pick && r.pick !== '__new__' && (r.status === 'dup' || r.status === 'warn' || r.status === 'found')) { const c = r.cands.find(x => x.code === r.pick) || {}, f = r.info[r.pick]; sel += '<div class="small mt-1 p-1 rounded" style="background:rgba(128,128,128,.12)"><div>ในระบบ: <b>' + escapeHtml(c.code) + '</b> · ' + escapeHtml(c.name || '') + '</div><div class="text-muted">P/N ' + escapeHtml(c.partNo || '-') + ' · คงเหลือ ' + formatNumber(c.stock) + ' ' + escapeHtml(c.unit || '') + '</div><div class="text-muted">ไฟล์: ' + escapeHtml(r.sku || '-') + ' · P/N ' + escapeHtml(r.sap || '-') + ' · ' + escapeHtml(r.name) + '</div>' + (f ? '<div class="mt-1">' + f.why.map(w => '<span class="badge bg-info text-dark me-1">' + escapeHtml(w) + '</span>').join('') + '</div>' : '') + '</div>'; }
                 h += '<tr><td><input type="checkbox" class="form-check-input" id="brc' + i + '"' + (r.on && r.pick ? ' checked' : '') + (r.pick && r.status !== 'bad' ? '' : ' disabled') + ' onchange="_br.rows[' + i + '].on=this.checked;brCount()"></td><td>' + r.line + '</td><td>' + (r.imgUrl ? '<img src="' + r.imgUrl + '" loading="lazy" onclick="brShowImg(' + i + ')" style="width:44px;height:44px;object-fit:cover;border-radius:6px;cursor:pointer">' : '<span class="text-muted">—</span>') + '</td><td class="font-monospace">' + escapeHtml(r.sku) + '</td><td class="font-monospace">' + escapeHtml(r.sap) + '</td><td>' + escapeHtml(r.name) + '</td><td class="text-end fw-bold">' + r.qty + ' ' + escapeHtml(r.unit) + '</td><td style="min-width:220px">' + sel + '</td><td><span class="badge bg-' + col + '">' + lab + '</span>' + (r.notes.length ? '<div class="small text-muted mt-1">' + r.notes.map(escapeHtml).join('<br>') + '</div>' : '') + '</td></tr>';
             });
             h += '</tbody></table></div>';
@@ -10083,10 +10098,11 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
             try {
                 await new Promise(res => callGAS('getInventoryData', [], d => { if (d) allData = d; res(); }, () => res()));
                 const all = (allData.items || []).concat(allData.tools || []);
+                const haveNo = new Set(); all.forEach(i => _brKeys(i).forEach(k => haveNo.add(k)));
                 const haveName = new Set(all.map(i => _brNorm(i.name))), haveCode = new Set(all.map(i => String(i.code || '').toUpperCase())), havePart = new Set(all.map(i => String(i.partNo || '').toUpperCase()).filter(Boolean));
                 const todo = [];
                 rows.forEach(r => {
-                    if (haveName.has(_brNorm(r.name)) || (r.sap && havePart.has(r.sap.toUpperCase()))) { r.err = 'มีรายการชื่อ/Part No. เดียวกันในระบบแล้ว (ข้าม)'; fail.push(r); return; }
+                    if (haveName.has(_brNorm(r.name)) || (r.sap && (havePart.has(r.sap.toUpperCase()) || haveNo.has(_brNK(r.sap)))) || (r.sku && haveNo.has(_brNK(r.sku)) && !haveCode.has(r.sku.toUpperCase()))) { r.err = 'มีรายการนี้ในระบบแล้ว (ชื่อ/เลข SAP/SKU ซ้ำ) — ข้ามเพื่อกันซ้ำ'; fail.push(r); return; }
                     const sk = r.sku.toUpperCase(); r.newCode = (/^[A-Z]{1,4}(-\d+)+$/.test(sk) && !haveCode.has(sk)) ? sk : ''; if (r.newCode) haveCode.add(sk); todo.push(r);
                 });
                 if (todo.some(r => !r.newCode)) {
