@@ -332,3 +332,19 @@ html.flat:not(.lt) [style*="color:#64748b"],
 html.flat:not(.lt) [style*="color: #64748b"],
 html.flat:not(.lt) [style*="color:#94a3b8"],
 html.flat:not(.lt) [style*="color: #94a3b8"]{color:#94A3B8!important}
+
+/* ============ ฟอร์มใหญ่ (Bootstrap modal) → แผงเลื่อนออกด้านขวา ไม่มีพื้นหลังดำทับ ============ */
+@media screen {
+  html.flat .modal-backdrop{display:none!important}
+  html.flat body.modal-open{overflow:auto!important;padding-right:0!important}
+  html.flat .modal{background:transparent!important;pointer-events:none;overflow:hidden!important}
+  html.flat .modal .modal-dialog{position:fixed!important;top:0;right:0;bottom:0;left:auto!important;margin:0!important;width:min(640px,100vw)!important;max-width:none!important;height:100%!important;min-height:0!important;align-items:stretch!important;pointer-events:auto;display:flex;transform:translateX(40px)}
+  html.flat .modal.show .modal-dialog{transform:none}
+  html.flat .modal.fade .modal-dialog{transition:transform .2s ease-out}
+  html.flat .modal .modal-dialog.modal-lg{width:min(760px,100vw)!important}
+  html.flat .modal .modal-dialog.modal-xl{width:min(920px,100vw)!important}
+  html.flat .modal .modal-content{width:100%;height:100%;border-radius:0!important;border:0!important;border-left:1px solid var(--border-color)!important;display:flex;flex-direction:column;box-shadow:none!important}
+  html.flat .modal .modal-body{flex:1 1 auto;overflow-y:auto;min-height:0}
+  html.flat .modal .modal-header,html.flat .modal .modal-footer{flex:0 0 auto}
+}
+@media (prefers-reduced-motion:reduce){html.flat .modal.fade .modal-dialog{transition:none}}
