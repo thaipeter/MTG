@@ -9861,7 +9861,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
         }
 
         /* ===== รับเข้าจากไฟล์ Excel/CSV (หลายร้อยรายการ) — ตรวจซ้ำก่อนยืนยัน ===== */
-        var _br = { rows: [], file: '', filter: 'all', running: false, modal: null, useImg: true, imgN: 0, buf: null };
+        var _br = { rows: [], file: '', filter: 'all', running: false, modal: null, useImg: true, fillPN: true, imgN: 0, buf: null };
         function _brNorm(s) { return String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9\u0e00-\u0e7f]+/g, ''); }
         function _brSim(a, b) {
             const A = _brNorm(a), B = _brNorm(b); if (!A || !B) return 0; if (A === B) return 1;
@@ -9987,6 +9987,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
             let h = '<div class="mb-2 small text-muted">ไฟล์: <b>' + escapeHtml(_br.file) + '</b> · ทั้งหมด ' + R.length + ' แถว</div>' +
                 '<div class="mb-2">' + chip('all', 'ทั้งหมด', R.length, 'secondary') + chip('ok', 'ตรงกัน', cnt('ok'), 'success') + chip('found', 'พบในระบบแล้ว', cnt('found'), 'primary') + chip('warn', 'ต้องตรวจสอบ', cnt('warn'), 'warning') + chip('dup', 'อาจซ้ำ (รหัสไม่ตรง)', cnt('dup'), 'warning') + chip('new', 'ไม่พบในระบบ', cnt('new'), 'danger') + chip('bad', 'ข้อมูลผิด', cnt('bad'), 'danger') + '</div>';
             if (_br.imgN) h += '<div class="form-check mb-2"><input type="checkbox" class="form-check-input" id="brUseImg"' + (_br.useImg ? ' checked' : '') + ' onchange="_br.useImg=this.checked"><label class="form-check-label small" for="brUseImg">พบรูปในไฟล์ ' + _br.imgN + ' รูป — แนบเป็นรูปสินค้า (รายการสร้างใหม่ทุกรายการ / รายการเดิมที่ยังไม่มีรูป)</label></div>';
+            h += '<div class="form-check mb-2"><input type="checkbox" class="form-check-input" id="brFillPN"' + (_br.fillPN ? ' checked' : '') + ' onchange="_br.fillPN=this.checked"><label class="form-check-label small" for="brFillPN">เติมรหัส SAP (รหัสผู้ผลิต) ลงช่อง <b>Part No.</b> ของรายการอะไหล่ที่ช่องนี้ยังว่าง — ไม่ทับค่าเดิม ช่วยให้ตรวจซ้ำครั้งหน้าแม่นขึ้น</label></div>';
             if (cnt('warn') + cnt('dup')) h += '<div class="alert alert-warning py-2 small">⚠️ มีรายการที่ต้องตรวจสอบ (ซ้ำ/ไม่ตรงกัน) — ระบบ<b>ยังไม่ติ๊กเลือก</b>ให้ ต้องติ๊กเองหลังตรวจแล้ว</div>';
             h += '<div class="table-responsive"><table class="table table-sm align-middle"><thead><tr><th width="36"><input type="checkbox" class="form-check-input" onchange="brAll(this.checked)"></th><th>แถว</th><th>รูป</th><th>SKU</th><th>SAP CODE</th><th>ชื่อในไฟล์</th><th class="text-end">จำนวน</th><th>รับเข้ารายการ</th><th>ผลตรวจ</th></tr></thead><tbody>';
             R.forEach((r, i) => {
@@ -10155,11 +10156,19 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                 sel0.forEach(r => { if (!r.done || !r.img) return; if (r.pick === '__new__') list.push({ row: r, code: r.newCode, type: no.type === 'Tools' ? 'tool' : 'item' }); else { const it = (allData.items || []).concat(allData.tools || []).find(x => x.code === r.pick); if (it && (!it.imageUrl || it.imageUrl === '-')) list.push({ row: r, code: r.pick, type: isTool(r.pick) ? 'tool' : 'item' }); } });
                 if (list.length) { const ur = await brUploadImages(list, t => { document.getElementById('brProg').textContent = t; }); imgMsg = '<br>แนบรูป ' + ur.ok + ' รูป' + (ur.fail ? ' <span style="color:#dc2626">(ล้มเหลว ' + ur.fail + ')</span>' : ''); }
             }
+            let pnMsg = '';
+            if (_br.fillPN) {
+                const seenPN = {}, todoPN = [];
+                sel.forEach(r => { if (!r.done || !r.sap || seenPN[r.pick]) return; const it = (allData.items || []).find(x => x.code === r.pick); if (it && !String(it.partNo || '').trim()) { seenPN[r.pick] = 1; todoPN.push({ it, sap: r.sap }); } });
+                let pok = 0, pfail = 0; const q = todoPN.slice();
+                const pw = async () => { while (q.length) { const x = q.shift(), it = x.it; try { const res = await _ntdCall('webEditItem', [{ code: it.code, name: it.name, category: it.category, location: it.location || '', unit: it.unit, min: it.min || 0, price: it.price || 0, type: 'item', partNo: x.sap, user: currentUserProfile.name, userId: currentUserProfile.uid }]); if (res && res.success === false) throw new Error(res.error); pok++; } catch (e) { pfail++; } document.getElementById('brProg').textContent = 'เติม Part No. ' + (pok + pfail) + '/' + todoPN.length; } };
+                if (todoPN.length) { await Promise.all([pw(), pw(), pw()]); pnMsg = '<br>เติม Part No. ' + pok + ' รายการ' + (pfail ? ' <span style="color:#dc2626">(ล้มเหลว ' + pfail + ')</span>' : ''); }
+            }
             _br.running = false; fails.push(...failNew); failN += failNew.length; okN += okNew;
             try { writeAudit('TRANSACTION', 'รับเข้าจากไฟล์ ' + _br.file + ' — สำเร็จ ' + okN + ' (สร้างใหม่ ' + okNew + ') / ล้มเหลว ' + failN + ' รายการ', failN ? 'FAIL' : 'SUCCESS'); } catch (e) { }
             try { loadData(true); } catch (e) { }
             sel0.forEach(r => { if (r.done) { r.on = false; r.pick = ''; r.status = 'done'; } });
-            let msg = '<b>สำเร็จ ' + okN + ' รายการ</b>' + imgMsg; if (failN) msg += '<br><span style="color:#dc2626">ล้มเหลว ' + failN + ' รายการ (แถว ' + fails.map(f => f.line).join(', ') + ')</span><br><small>' + escapeHtml(fails[0].err) + '</small>';
+            let msg = '<b>สำเร็จ ' + okN + ' รายการ</b>' + imgMsg + pnMsg; if (failN) msg += '<br><span style="color:#dc2626">ล้มเหลว ' + failN + ' รายการ (แถว ' + fails.map(f => f.line).join(', ') + ')</span><br><small>' + escapeHtml(fails[0].err) + '</small>';
             await Swal.fire({ icon: failN ? 'warning' : 'success', title: failN ? 'เสร็จบางส่วน' : 'รับเข้าเสร็จสิ้น', html: msg });
             if (failN) { _br.rows = _br.rows.filter(r => r.status !== 'done'); _br.rows.forEach(r => { if (fails.includes(r)) { r.on = true; r.notes.push('ล้มเหลว: ' + r.err); r.status = 'warn'; } }); brRenderPreview(); }
             else brClose();
