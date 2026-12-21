@@ -170,3 +170,165 @@ html.flat.lt .bg-light{background:#0a0b0e!important;color:#d6dbe7!important}
 html.flat.lt .table>tbody>tr:hover{background-color:#0a0b0e!important}
 html.flat.lt .table-container,html.flat.lt .filter-group{border:1px solid #14161b!important}
 html.flat.lt .btn-secondary{background:#0a0b0e!important;border-color:#14161b!important;color:#d6dbe7!important}
+
+/* ============ ธีมมืดโทน slate (โหมดเรียบ + โหมดมืด) — แก้เฉพาะสี ไม่แตะ layout/โครงสร้าง ============ */
+html.flat:not(.lt){--light-bg:#0F172A;--card-bg:#1E293B;--text-main:#F8FAFC;--text-muted:#94A3B8;--border-color:#334155;--border-light:#334155;
+  --glass-bg:#1E293B;--glass-blur:none;--shadow-sm:none;--shadow-md:none;--shadow-lg:0 0 0 1px #334155;--shadow-xl:0 0 0 1px #334155;
+  --success-color:#4ADE80;--warning-color:#FBBF24;--danger-color:#F87171;--info-color:#38BDF8;--font-headers:"FlatTH","Sarabun",sans-serif;color-scheme:dark}
+html.flat:not(.lt) body{--light-bg:#0F172A;--card-bg:#1E293B;--text-main:#F8FAFC;--text-muted:#94A3B8;--border-color:#334155;--border-light:#334155;color:#F8FAFC}
+html.flat:not(.lt),html.flat:not(.lt) body,html.flat:not(.lt) .page-content,html.flat:not(.lt) .section-view,html.flat:not(.lt) .wrapper,html.flat:not(.lt) #content{background-color:#0F172A!important}
+html.flat:not(.lt) body::before{display:none!important}
+/* ฟอนต์ + ความเรียบ (ไม่ใช่ layout) */
+html.flat:not(.lt) :is(body,p,div,span,a,label,h1,h2,h3,h4,h5,h6,button,input,select,textarea,td,th,li,small,b,strong):not([class*="fa-"]):not(.fa):not(.fas):not(.far):not(.fab){font-family:"FlatTH","Sarabun",sans-serif!important}
+html.flat:not(.lt) body{font-size:16px}
+html.flat:not(.lt) .stat-title,html.flat:not(.lt) .form-label,html.flat:not(.lt) .table thead th,html.flat:not(.lt) .badge{text-transform:none!important;letter-spacing:0!important}
+html.flat:not(.lt) .badge{font-size:.82rem!important;font-weight:600!important;padding:4px 10px!important}
+html.flat:not(.lt) .stat-title{font-size:.9rem!important}
+/* เมนูซ้ายแทนเมนูบน (เหมือนโหมดเรียบเดิม) */
+@media (min-width:992px){
+  html.flat:not(.lt) .topnav-menu{display:none!important}
+  html.flat:not(.lt) #sidebar{display:flex!important;width:232px!important}
+  html.flat:not(.lt) #sidebar.collapsed{width:70px!important}
+  html.flat:not(.lt) #content,html.flat:not(.lt) #content.active{width:calc(100% - 232px)!important;margin-left:232px!important;padding-left:0!important}
+  html.flat:not(.lt) #content.collapsed-sidebar,html.flat:not(.lt) #content.active.collapsed-sidebar{width:calc(100% - 70px)!important;margin-left:70px!important}
+}
+/* Sidebar */
+html.flat:not(.lt) #sidebar{background:#111827!important;border-right:1px solid #1F2937!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html.flat:not(.lt) #sidebar .sidebar-logo span,html.flat:not(.lt) #sidebar .sys-name-display{color:#F8FAFC!important}
+html.flat:not(.lt) #sidebar ul li a{color:#94A3B8!important}
+html.flat:not(.lt) #sidebar ul li a i{color:#94A3B8!important}
+html.flat:not(.lt) #sidebar ul li a:hover{background:#1E293B!important;color:#F8FAFC!important}
+html.flat:not(.lt) #sidebar ul li a.active{background:#1E293B!important;color:#F8FAFC!important}
+html.flat:not(.lt) #sidebar ul li a.active i{color:var(--primary-color)!important}
+html.flat:not(.lt) #sidebar .sidebar-group-title{color:#94A3B8!important;text-transform:none!important;letter-spacing:0!important;font-size:.9rem!important}
+/* Topbar + ช่องค้นหา */
+html.flat:not(.lt) .navbar{background:#111827!important;border-bottom:1px solid #334155!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html.flat:not(.lt) #globalNavSearch{background:#1E293B!important;border:1px solid #334155!important;color:#F8FAFC!important}
+html.flat:not(.lt) #globalNavSearch::placeholder{color:#94A3B8!important}
+html.flat:not(.lt) .navbar i.fa-search{color:#94A3B8!important}
+html.flat:not(.lt) .btn-secondary{background:#1E293B!important;border-color:#334155!important;color:#F8FAFC!important}
+html.flat:not(.lt) .flat-toggle-btn{color:#F8FAFC;border-color:#334155}
+/* การ์ด KPI + กล่องเนื้อหา */
+html.flat:not(.lt) .card,html.flat:not(.lt) .stat-card,html.flat:not(.lt) .table-container,html.flat:not(.lt) .filter-group,html.flat:not(.lt) .settings-card,html.flat:not(.lt) .bg-white{background:#1E293B!important;border:1px solid #334155!important;color:#F8FAFC!important;box-shadow:none!important;backdrop-filter:none!important}
+html.flat:not(.lt) .bg-light{background:#0F172A!important;color:#F8FAFC!important}
+html.flat:not(.lt) .mobile-card-list>div{box-shadow:none!important}
+/* ตาราง + ฟอร์ม */
+html.flat:not(.lt) .table thead th{background:#111827!important;color:#94A3B8!important;border-bottom:1px solid #334155!important}
+html.flat:not(.lt) .table>tbody>tr>*{border-color:#334155!important}
+html.flat:not(.lt) .table>tbody>tr:hover{background-color:#273449!important}
+html.flat:not(.lt) .form-control,html.flat:not(.lt) .form-select{background-color:#1E293B!important;border:1px solid #334155!important;color:#F8FAFC!important;box-shadow:none!important}
+html.flat:not(.lt) .form-control::placeholder{color:#94A3B8!important}
+/* ฟอนต์: หลัก #F8FAFC / รอง #94A3B8 */
+html.flat:not(.lt) h1,html.flat:not(.lt) h2,html.flat:not(.lt) h3,html.flat:not(.lt) h4,html.flat:not(.lt) h5,html.flat:not(.lt) h6,html.flat:not(.lt) .stat-value,html.flat:not(.lt) .page-title,html.flat:not(.lt) .section-title{color:#F8FAFC!important}
+html.flat:not(.lt) .text-muted,html.flat:not(.lt) .form-label,html.flat:not(.lt) .stat-title,html.flat:not(.lt) .stat-sub,html.flat:not(.lt) small.text-muted{color:#94A3B8!important}
+/* สีที่ฝังในสไตล์ของการ์ดที่สร้างด้วย JS */
+html.flat:not(.lt) [style*="background:#161922"],
+html.flat:not(.lt) [style*="background: #161922"],
+html.flat:not(.lt) [style*="background:#20242f"],
+html.flat:not(.lt) [style*="background: #20242f"],
+html.flat:not(.lt) [style*="background:#1a1d27"],
+html.flat:not(.lt) [style*="background: #1a1d27"],
+html.flat:not(.lt) [style*="background:#1e2330"],
+html.flat:not(.lt) [style*="background: #1e2330"],
+html.flat:not(.lt) [style*="background:#14171f"],
+html.flat:not(.lt) [style*="background: #14171f"],
+html.flat:not(.lt) [style*="background:#1c202b"],
+html.flat:not(.lt) [style*="background: #1c202b"],
+html.flat:not(.lt) [style*="background-color:#161922"],
+html.flat:not(.lt) [style*="background-color: #161922"],
+html.flat:not(.lt) [style*="background-color:#20242f"],
+html.flat:not(.lt) [style*="background-color: #20242f"],
+html.flat:not(.lt) [style*="background-color:#1a1d27"],
+html.flat:not(.lt) [style*="background-color: #1a1d27"],
+html.flat:not(.lt) [style*="background-color:#1e2330"],
+html.flat:not(.lt) [style*="background-color: #1e2330"],
+html.flat:not(.lt) [style*="background-color:#14171f"],
+html.flat:not(.lt) [style*="background-color: #14171f"],
+html.flat:not(.lt) [style*="background-color:#1c202b"],
+html.flat:not(.lt) [style*="background-color: #1c202b"]{background:#1E293B!important}
+html.flat:not(.lt) [style*="background:#181b24"],
+html.flat:not(.lt) [style*="background: #181b24"],
+html.flat:not(.lt) [style*="background:#11141d"],
+html.flat:not(.lt) [style*="background: #11141d"],
+html.flat:not(.lt) [style*="background:#232838"],
+html.flat:not(.lt) [style*="background: #232838"],
+html.flat:not(.lt) [style*="background:#111"],
+html.flat:not(.lt) [style*="background: #111"],
+html.flat:not(.lt) [style*="background:#0f0f0f"],
+html.flat:not(.lt) [style*="background: #0f0f0f"],
+html.flat:not(.lt) [style*="background:#0c0d12"],
+html.flat:not(.lt) [style*="background: #0c0d12"],
+html.flat:not(.lt) [style*="background:#12151c"],
+html.flat:not(.lt) [style*="background: #12151c"],
+html.flat:not(.lt) [style*="background-color:#181b24"],
+html.flat:not(.lt) [style*="background-color: #181b24"],
+html.flat:not(.lt) [style*="background-color:#11141d"],
+html.flat:not(.lt) [style*="background-color: #11141d"],
+html.flat:not(.lt) [style*="background-color:#232838"],
+html.flat:not(.lt) [style*="background-color: #232838"],
+html.flat:not(.lt) [style*="background-color:#111"],
+html.flat:not(.lt) [style*="background-color: #111"],
+html.flat:not(.lt) [style*="background-color:#0f0f0f"],
+html.flat:not(.lt) [style*="background-color: #0f0f0f"],
+html.flat:not(.lt) [style*="background-color:#0c0d12"],
+html.flat:not(.lt) [style*="background-color: #0c0d12"],
+html.flat:not(.lt) [style*="background-color:#12151c"],
+html.flat:not(.lt) [style*="background-color: #12151c"]{background:#0F172A!important}
+html.flat:not(.lt) [style*="border:1px solid #2a2f3d"],
+html.flat:not(.lt) [style*="border: 1px solid #2a2f3d"],
+html.flat:not(.lt) [style*="border:1px solid #222"],
+html.flat:not(.lt) [style*="border: 1px solid #222"],
+html.flat:not(.lt) [style*="border:1px solid #232838"],
+html.flat:not(.lt) [style*="border: 1px solid #232838"],
+html.flat:not(.lt) [style*="border:1px solid #1e2330"],
+html.flat:not(.lt) [style*="border: 1px solid #1e2330"],
+html.flat:not(.lt) [style*="border-top:1px solid #2a2f3d"],
+html.flat:not(.lt) [style*="border-top: 1px solid #2a2f3d"],
+html.flat:not(.lt) [style*="border-top:1px solid #222"],
+html.flat:not(.lt) [style*="border-top: 1px solid #222"],
+html.flat:not(.lt) [style*="border-top:1px solid #232838"],
+html.flat:not(.lt) [style*="border-top: 1px solid #232838"],
+html.flat:not(.lt) [style*="border-top:1px solid #1e2330"],
+html.flat:not(.lt) [style*="border-top: 1px solid #1e2330"],
+html.flat:not(.lt) [style*="border-bottom:1px solid #2a2f3d"],
+html.flat:not(.lt) [style*="border-bottom: 1px solid #2a2f3d"],
+html.flat:not(.lt) [style*="border-bottom:1px solid #222"],
+html.flat:not(.lt) [style*="border-bottom: 1px solid #222"],
+html.flat:not(.lt) [style*="border-bottom:1px solid #232838"],
+html.flat:not(.lt) [style*="border-bottom: 1px solid #232838"],
+html.flat:not(.lt) [style*="border-bottom:1px solid #1e2330"],
+html.flat:not(.lt) [style*="border-bottom: 1px solid #1e2330"],
+html.flat:not(.lt) [style*="border-left:1px solid #2a2f3d"],
+html.flat:not(.lt) [style*="border-left: 1px solid #2a2f3d"],
+html.flat:not(.lt) [style*="border-left:1px solid #222"],
+html.flat:not(.lt) [style*="border-left: 1px solid #222"],
+html.flat:not(.lt) [style*="border-left:1px solid #232838"],
+html.flat:not(.lt) [style*="border-left: 1px solid #232838"],
+html.flat:not(.lt) [style*="border-left:1px solid #1e2330"],
+html.flat:not(.lt) [style*="border-left: 1px solid #1e2330"],
+html.flat:not(.lt) [style*="border-right:1px solid #2a2f3d"],
+html.flat:not(.lt) [style*="border-right: 1px solid #2a2f3d"],
+html.flat:not(.lt) [style*="border-right:1px solid #222"],
+html.flat:not(.lt) [style*="border-right: 1px solid #222"],
+html.flat:not(.lt) [style*="border-right:1px solid #232838"],
+html.flat:not(.lt) [style*="border-right: 1px solid #232838"],
+html.flat:not(.lt) [style*="border-right:1px solid #1e2330"],
+html.flat:not(.lt) [style*="border-right: 1px solid #1e2330"]{border-color:#334155!important}
+html.flat:not(.lt) [style*="color:#fff"],
+html.flat:not(.lt) [style*="color: #fff"],
+html.flat:not(.lt) [style*="color:#ffffff"],
+html.flat:not(.lt) [style*="color: #ffffff"],
+html.flat:not(.lt) [style*="color:#f1f5f9"],
+html.flat:not(.lt) [style*="color: #f1f5f9"],
+html.flat:not(.lt) [style*="color:#e5e7eb"],
+html.flat:not(.lt) [style*="color: #e5e7eb"],
+html.flat:not(.lt) [style*="color:#e2e8f0"],
+html.flat:not(.lt) [style*="color: #e2e8f0"]{color:#F8FAFC!important}
+html.flat:not(.lt) [style*="color:#6b7280"],
+html.flat:not(.lt) [style*="color: #6b7280"],
+html.flat:not(.lt) [style*="color:#9ca3af"],
+html.flat:not(.lt) [style*="color: #9ca3af"],
+html.flat:not(.lt) [style*="color:#64748b"],
+html.flat:not(.lt) [style*="color: #64748b"],
+html.flat:not(.lt) [style*="color:#94a3b8"],
+html.flat:not(.lt) [style*="color: #94a3b8"]{color:#94A3B8!important}
