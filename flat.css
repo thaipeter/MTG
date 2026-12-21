@@ -1,6 +1,6 @@
 /* โหมดเรียบ (flat) — ใช้ร่วมกับโหมดสว่างเดิม (html.lt = invert) จึงเขียนสีเป็น "สีก่อนกลับ" ทั้งหมด
    เปิด/ปิดด้วยปุ่ม "โหมดเรียบ" บนแถบบน หรือ ?flat=1 / ?flat=0 */
-@font-face{font-family:"FlatTH";src:local("TH Sarabun New"),local("THSarabunNew");size-adjust:114%}
+@font-face{font-family:"FlatTH";src:local("TH Sarabun New"),local("THSarabunNew");size-adjust:122%}
 html.flat.lt{filter:invert(1) hue-rotate(180deg)!important;
   --light-bg:#07080a;--card-bg:#000000;--text-main:#d6dbe7;--text-muted:#878e9c;--border-color:#14161b;--border-light:#0d0f13;
   --primary-color:#76a2ff;--primary-hover:#82aeff;--accent-color:#76a2ff;--glass-bg:#000000;--glass-blur:none;
@@ -41,3 +41,132 @@ html.flat.lt #sidebar .sidebar-group-title{color:#878e9c!important;text-transfor
 /* ปุ่มสลับโหมดเรียบ */
 .flat-toggle-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border-color);background:transparent;color:var(--text-muted);border-radius:6px;padding:6px 12px;font-size:.9rem;cursor:pointer}
 html.flat.lt .flat-toggle-btn{color:#76a2ff;border-color:#76a2ff}
+
+/* ---- รอบแก้ที่ 2: สี/ขนาด ให้ลงตัว ---- */
+/* ตัวแปรสีบางตัวถูกตั้งซ้ำที่ body (บรรทัด body{--card-bg...}) จึงต้องตั้งซ้ำที่ body ด้วย */
+html.flat.lt body{--light-bg:#07080a;--card-bg:#000000;--text-main:#d6dbe7;--text-muted:#878e9c;--border-color:#14161b;--border-light:#14161b;font-size:16px}
+html.flat.lt body::before{display:none!important}
+html.flat.lt .badge{font-size:.82rem!important;font-weight:600!important;padding:4px 10px!important}
+html.flat.lt #sidebar ul li a span{font-size:1rem!important}
+html.flat.lt #sidebar .sidebar-group-title{font-size:.9rem!important}
+html.flat.lt .stat-title{font-size:.9rem!important}
+/* สีที่ฝังในสไตล์ของการ์ด/แผงต่างๆ (ออกแบบไว้สำหรับพื้นมืด) → แปลงเป็นพื้นขาว */
+html.flat.lt [style*="background:#161922"],
+html.flat.lt [style*="background: #161922"],
+html.flat.lt [style*="background:#20242f"],
+html.flat.lt [style*="background: #20242f"],
+html.flat.lt [style*="background:#1a1d27"],
+html.flat.lt [style*="background: #1a1d27"],
+html.flat.lt [style*="background:#1e2330"],
+html.flat.lt [style*="background: #1e2330"],
+html.flat.lt [style*="background:#14171f"],
+html.flat.lt [style*="background: #14171f"],
+html.flat.lt [style*="background:#1c202b"],
+html.flat.lt [style*="background: #1c202b"],
+html.flat.lt [style*="background-color:#161922"],
+html.flat.lt [style*="background-color: #161922"],
+html.flat.lt [style*="background-color:#20242f"],
+html.flat.lt [style*="background-color: #20242f"],
+html.flat.lt [style*="background-color:#1a1d27"],
+html.flat.lt [style*="background-color: #1a1d27"],
+html.flat.lt [style*="background-color:#1e2330"],
+html.flat.lt [style*="background-color: #1e2330"],
+html.flat.lt [style*="background-color:#14171f"],
+html.flat.lt [style*="background-color: #14171f"],
+html.flat.lt [style*="background-color:#1c202b"],
+html.flat.lt [style*="background-color: #1c202b"]{background:#000000!important}
+html.flat.lt [style*="background:#181b24"],
+html.flat.lt [style*="background: #181b24"],
+html.flat.lt [style*="background:#11141d"],
+html.flat.lt [style*="background: #11141d"],
+html.flat.lt [style*="background:#232838"],
+html.flat.lt [style*="background: #232838"],
+html.flat.lt [style*="background:#111"],
+html.flat.lt [style*="background: #111"],
+html.flat.lt [style*="background:#0f0f0f"],
+html.flat.lt [style*="background: #0f0f0f"],
+html.flat.lt [style*="background:#0c0d12"],
+html.flat.lt [style*="background: #0c0d12"],
+html.flat.lt [style*="background:#12151c"],
+html.flat.lt [style*="background: #12151c"],
+html.flat.lt [style*="background-color:#181b24"],
+html.flat.lt [style*="background-color: #181b24"],
+html.flat.lt [style*="background-color:#11141d"],
+html.flat.lt [style*="background-color: #11141d"],
+html.flat.lt [style*="background-color:#232838"],
+html.flat.lt [style*="background-color: #232838"],
+html.flat.lt [style*="background-color:#111"],
+html.flat.lt [style*="background-color: #111"],
+html.flat.lt [style*="background-color:#0f0f0f"],
+html.flat.lt [style*="background-color: #0f0f0f"],
+html.flat.lt [style*="background-color:#0c0d12"],
+html.flat.lt [style*="background-color: #0c0d12"],
+html.flat.lt [style*="background-color:#12151c"],
+html.flat.lt [style*="background-color: #12151c"]{background:#0a0b0e!important}
+html.flat.lt [style*="border:1px solid #2a2f3d"],
+html.flat.lt [style*="border: 1px solid #2a2f3d"],
+html.flat.lt [style*="border:1px solid #222"],
+html.flat.lt [style*="border: 1px solid #222"],
+html.flat.lt [style*="border:1px solid #232838"],
+html.flat.lt [style*="border: 1px solid #232838"],
+html.flat.lt [style*="border:1px solid #1e2330"],
+html.flat.lt [style*="border: 1px solid #1e2330"],
+html.flat.lt [style*="border-top:1px solid #2a2f3d"],
+html.flat.lt [style*="border-top: 1px solid #2a2f3d"],
+html.flat.lt [style*="border-top:1px solid #222"],
+html.flat.lt [style*="border-top: 1px solid #222"],
+html.flat.lt [style*="border-top:1px solid #232838"],
+html.flat.lt [style*="border-top: 1px solid #232838"],
+html.flat.lt [style*="border-top:1px solid #1e2330"],
+html.flat.lt [style*="border-top: 1px solid #1e2330"],
+html.flat.lt [style*="border-bottom:1px solid #2a2f3d"],
+html.flat.lt [style*="border-bottom: 1px solid #2a2f3d"],
+html.flat.lt [style*="border-bottom:1px solid #222"],
+html.flat.lt [style*="border-bottom: 1px solid #222"],
+html.flat.lt [style*="border-bottom:1px solid #232838"],
+html.flat.lt [style*="border-bottom: 1px solid #232838"],
+html.flat.lt [style*="border-bottom:1px solid #1e2330"],
+html.flat.lt [style*="border-bottom: 1px solid #1e2330"],
+html.flat.lt [style*="border-left:1px solid #2a2f3d"],
+html.flat.lt [style*="border-left: 1px solid #2a2f3d"],
+html.flat.lt [style*="border-left:1px solid #222"],
+html.flat.lt [style*="border-left: 1px solid #222"],
+html.flat.lt [style*="border-left:1px solid #232838"],
+html.flat.lt [style*="border-left: 1px solid #232838"],
+html.flat.lt [style*="border-left:1px solid #1e2330"],
+html.flat.lt [style*="border-left: 1px solid #1e2330"],
+html.flat.lt [style*="border-right:1px solid #2a2f3d"],
+html.flat.lt [style*="border-right: 1px solid #2a2f3d"],
+html.flat.lt [style*="border-right:1px solid #222"],
+html.flat.lt [style*="border-right: 1px solid #222"],
+html.flat.lt [style*="border-right:1px solid #232838"],
+html.flat.lt [style*="border-right: 1px solid #232838"],
+html.flat.lt [style*="border-right:1px solid #1e2330"],
+html.flat.lt [style*="border-right: 1px solid #1e2330"]{border-color:#14161b!important}
+html.flat.lt [style*="color:#fff"],
+html.flat.lt [style*="color: #fff"],
+html.flat.lt [style*="color:#ffffff"],
+html.flat.lt [style*="color: #ffffff"],
+html.flat.lt [style*="color:#f1f5f9"],
+html.flat.lt [style*="color: #f1f5f9"],
+html.flat.lt [style*="color:#e5e7eb"],
+html.flat.lt [style*="color: #e5e7eb"],
+html.flat.lt [style*="color:#e2e8f0"],
+html.flat.lt [style*="color: #e2e8f0"]{color:#d6dbe7!important}
+html.flat.lt [style*="color:#6b7280"],
+html.flat.lt [style*="color: #6b7280"],
+html.flat.lt [style*="color:#9ca3af"],
+html.flat.lt [style*="color: #9ca3af"],
+html.flat.lt [style*="color:#64748b"],
+html.flat.lt [style*="color: #64748b"],
+html.flat.lt [style*="color:#94a3b8"],
+html.flat.lt [style*="color: #94a3b8"]{color:#878e9c!important}
+html.flat.lt .mobile-card-list>div{box-shadow:none!important}
+html.flat.lt .mobile-card-list>div:hover{border-color:#76a2ff!important}
+
+/* ตัวช่วยของ Bootstrap/ธีมเดิมที่บังคับพื้นเข้ม #161616 */
+html.flat.lt .bg-white,html.flat.lt .table-container,html.flat.lt .filter-group{background:#000000!important;color:#d6dbe7!important}
+html.flat.lt .bg-light{background:#0a0b0e!important;color:#d6dbe7!important}
+html.flat.lt .table>tbody>tr:hover{background-color:#0a0b0e!important}
+html.flat.lt .table-container,html.flat.lt .filter-group{border:1px solid #14161b!important}
+html.flat.lt .btn-secondary{background:#0a0b0e!important;border-color:#14161b!important;color:#d6dbe7!important}
