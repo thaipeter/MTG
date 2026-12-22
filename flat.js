@@ -22,7 +22,12 @@
     '#flatConfirmBar .fc-btns{display:flex;gap:8px;flex-wrap:wrap}#flatConfirmBar button{border:0;border-radius:6px;padding:7px 16px;font-weight:600;cursor:pointer;color:#fff}' +
     '#flatConfirmBar .fc-no{background:transparent;color:inherit;border:1px solid var(--border-color,#334155)}' +
     '@keyframes flatIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}@keyframes flatDown{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}' +
-    '@media (prefers-reduced-motion:reduce){.flat-msg,#flatConfirmBar .fc-box{animation:none}}';
+    '.swal2-container.flat-drawer{display:flex!important;justify-content:flex-end!important;align-items:stretch!important;padding:0!important;background:rgba(0,0,0,.28)!important}' +
+    '.flat-drawer .swal2-popup{width:min(560px,100vw)!important;max-width:100vw;height:100vh;max-height:100vh;margin:0!important;border-radius:0!important;align-content:start;overflow-y:auto;animation:flatIn .18s ease-out;box-shadow:-8px 0 24px rgba(0,0,0,.25)}' +
+    '.flat-drawer .swal2-title{text-align:left;justify-content:flex-start;padding:18px 20px 8px;font-size:1.25rem}' +
+    '.flat-drawer .swal2-html-container{text-align:left;margin:0;padding:8px 20px}' +
+    '.flat-drawer .swal2-actions{position:sticky;bottom:0;margin:auto 0 0;padding:12px 20px;justify-content:flex-end;width:100%;box-sizing:border-box;background:inherit;border-top:1px solid var(--border-color,#334155)}' +
+    '@media (prefers-reduced-motion:reduce){.flat-msg,#flatConfirmBar .fc-box,.flat-drawer .swal2-popup{animation:none}}';
   document.head.appendChild(css);
 
   function norm(a, b, c) {
@@ -45,6 +50,12 @@
     if (o.showConfirmButton === false && !o.timer) return 'native';
     if (plain(h).length > 320) return 'native';
     return 'toast';
+  }
+  function drawerOk(o) {
+    if (o.toast || isDanger(o)) return false;
+    if (o.showConfirmButton === false && o.showCancelButton !== true && o.showDenyButton !== true && !o.footer && !o.imageUrl && !/<(input|select|textarea|table|img)\b/i.test(String(o.html || ''))) return false; // ตัวโหลด/แจ้งรอ
+    if (o.allowOutsideClick === false && o.showConfirmButton === false) return false;
+    return true;
   }
   function box() {
     var b = document.getElementById('flatMsgBox');
@@ -95,9 +106,14 @@
   }
 
   Swal.fire = function (a, b, c) {
+    var args = arguments;
     try {
       if (document.documentElement.classList.contains('flat')) {
         var o = norm(a, b, c), k = kind(o);
+        // มาตรฐาน: ฟอร์ม/รายละเอียด -> แผงด้านขวา ; เสี่ยง/ตัวโหลด -> ป๊อปอัพกลางจอ
+        if (k === 'native' && drawerOk(o)) {
+          var cc = o.customClass; if (!cc || typeof cc === 'object') { var o3 = Object.assign({}, o, { customClass: Object.assign({}, cc || {}, { container: ((cc && cc.container) ? cc.container + ' ' : '') + 'flat-drawer' }) }); args = [o3]; }
+        }
         if (k === 'toast') return toast(o);
         if (k === 'confirm') return confirmBar(o);
         if (k === 'danger' && WIPE.test(plain(o.title || '')) && !o.input) {
@@ -106,6 +122,6 @@
         }
       }
     } catch (e) { }
-    return orig.apply(Swal, arguments);
+    return orig.apply(Swal, args);
   };
 })();
