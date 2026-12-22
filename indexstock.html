@@ -2053,7 +2053,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                         </div>
                         <div class="mb-3 price-only-element">
                             <label class="form-label text-muted small fw-bold">ราคาทุนต่อหน่วย (บาท) <small class="text-muted fw-normal">— ใช้คำนวณมูลค่าคลัง</small></label>
-                            <input type="number" class="form-control" id="editItemPrice" min="0" step="any" placeholder="เช่น 150">
+                            <input type="text" inputmode="decimal" autocomplete="off" class="form-control" id="editItemPrice" placeholder="เช่น 1,500" oninput="_fmtPriceInput(this)">
                         </div>
                     </form>
                 </div>
@@ -6578,11 +6578,17 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
             if (!isFinite(n)) return '0.00';
             return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
+        // ช่องราคา: ใส่ลูกน้ำคั่นหลักพันให้อัตโนมัติขณะพิมพ์ (ส่งค่าจริงโดยตัดลูกน้ำออก)
+        function _fmtPriceInput(el) {
+            let v = String(el.value).replace(/[^0-9.]/g, ''); const i = v.indexOf('.'); if (i >= 0) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/\./g, '');
+            const parts = v.split('.'); parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+            el.value = parts.join('.');
+        }
         function formatNumber(num) {
             try {
                 if (num === null || num === undefined || num === '') return num;
                 let parsed = Number(num); if (isNaN(parsed)) return num;
-                const dec = parseInt(allData.settings?.decimalPlaces) || 0; return parsed.toFixed(dec);
+                const dec = parseInt(allData.settings?.decimalPlaces) || 0; return parsed.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
             } catch(e) { return num; }
         }
 
@@ -10661,7 +10667,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
             (allData.history || []).forEach(h => {
                 if (String(h.code) !== String(code)) return;
                 const act = String(h.action || '').trim().toLowerCase();
-                const amt = Math.abs(Number(h.amount) || 0);
+                const amt = Math.abs(Number(String(h.amount).replace(/,/g, '')) || 0);
                 if (act === 'รับเข้า' || act === 'new item') inQty += amt;
                 else if (act.startsWith('เบิก')) outQty += amt;
             });
@@ -13435,7 +13441,7 @@ function _doSubmitTransaction(payload, submitBtn, originalText) {
             if (currentUserProfile.role !== 'admin') return Swal.fire({icon: 'error', title: 'ปฏิเสธการเข้าถึง', text: 'สิทธิ์การใช้งานไม่เพียงพอ! (เฉพาะ Admin เท่านั้น)'});
             const ci = document.getElementById('editItemCat'); const cdi = document.getElementById('editItemCode'); const ti = document.getElementById('editItemType');
             cdi.value = code; document.getElementById('editItemName').value = name; ci.value = category; document.getElementById('editItemUnit').value = unit; document.getElementById('editItemMin').value = min; ti.value = type; document.getElementById('editItemLocation').value = location;
-            const priceInput = document.getElementById('editItemPrice'); if (priceInput) priceInput.value = price || '';
+            const priceInput = document.getElementById('editItemPrice'); if (priceInput) { priceInput.value = price ? Number(price).toLocaleString('en-US', { maximumFractionDigits: 4 }) : ''; }
             const pnInput = document.getElementById('editItemPartNo'), pnWrap = document.getElementById('editItemPartNoWrap');
             if (pnInput) pnInput.value = partNo || ''; if (pnWrap) pnWrap.style.display = (type === 'item') ? '' : 'none';
             const editNameInput = document.getElementById('editItemName');
@@ -13448,7 +13454,7 @@ function _doSubmitTransaction(payload, submitBtn, originalText) {
         }
 
         function submitEditItem() {
-            const priceVal = document.getElementById('editItemPrice') ? document.getElementById('editItemPrice').value : '';
+            const priceVal = document.getElementById('editItemPrice') ? String(document.getElementById('editItemPrice').value).replace(/,/g, '').trim() : '';
             const payload = { code: document.getElementById('editItemCode').value, name: document.getElementById('editItemName').value.trim(), category: document.getElementById('editItemCat').value.trim(), location: document.getElementById('editItemLocation').value.trim(), unit: document.getElementById('editItemUnit').value.trim(), min: parseFloat(document.getElementById('editItemMin').value) || 0, price: priceVal !== '' ? (parseFloat(priceVal) || 0) : 0, type: document.getElementById('editItemType').value, partNo: (document.getElementById('editItemPartNo') ? document.getElementById('editItemPartNo').value.trim() : ''), user: currentUserProfile.name, userId: currentUserProfile.uid };
             if(!payload.name || !payload.category || !payload.unit) return Swal.fire({icon: 'warning', title: 'แจ้งเตือน', text: 'กรุณากรอกข้อมูลที่มี * ให้ครบถ้วน'});
             document.getElementById('loading').style.display = 'flex'; editItemModal.hide();
@@ -18235,7 +18241,7 @@ function _doSubmitTransaction(payload, submitBtn, originalText) {
                 const rows = res.rows || [];
                 const esc = function(v) { return String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
                 const tr = rows.map(function(r) {
-                    const amt = Number(r.amount) || 0;
+                    const amt = Number(String(r.amount).replace(/,/g, '')) || 0;
                     const col = amt > 0 ? '#22c55e' : (amt < 0 ? '#f87171' : '#e0e0e0');
                     return '<tr class="arc-row"><td style="white-space:nowrap">' + esc(r.time) + '</td><td>' + esc(r.code) + '</td><td>' + esc(r.itemName) + '</td>'
                         + '<td class="text-end" style="color:' + col + ';font-weight:700">' + (amt > 0 ? '+' : '') + amt + '</td><td class="text-end">' + esc(r.balance) + '</td>'
