@@ -5663,7 +5663,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
         const GAS_URL = "https://qgcovpqrrnbcxddpfphh.supabase.co/functions/v1/api";
         const _PART_REQ_FNS = ['webSubmitPartRequest', 'webGetMyPartRequests', 'webListPartRequests', 'webUpdatePartRequest'];
         const _STOCK_API_FNS = ['webApiKeyList', 'webApiKeyCreate', 'webApiKeyRevoke'];
-        const _NOTES_FNS = ['webNotesList', 'webNotesAdd', 'webNotesUpdate', 'webNotesDelete', 'webNotesSetPhoto', 'webNotesDeletePhoto', 'webNotesClearDone', 'webNotesMarkImported', 'webNotesSetThumb'];
+        const _NOTES_FNS = ['webNotesList', 'webNotesAdd', 'webNotesUpdate', 'webNotesDelete', 'webNotesSetPhoto', 'webNotesDeletePhoto', 'webNotesClearDone', 'webNotesMarkImported', 'webNotesSetThumb', 'webFileImportCheck', 'webFileImportRecord', 'webFileImportList'];
         function _gasUrlFor(fn, base) { if (_NOTES_FNS.indexOf(fn) !== -1) return String(base).replace(/\/api$/, '/notes-api'); return _PART_REQ_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/part-request') : (_STOCK_API_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/stock-api') : base); }
 
         const isGAS = (typeof google !== 'undefined' && google.script && google.script.run && typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:');
@@ -5757,7 +5757,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                 // (เรียกซ้ำกี่ครั้งก็ไม่เปลี่ยนข้อมูล) จึงข้ามระบบกันซ้ำไปเลย ฝั่ง backend จะไม่เสียเวลา
                 // stringify/cache ข้อมูลก้อนใหญ่โดยไม่จำเป็น — ผลคือคำสั่งอ่านข้อมูลไม่ช้าขึ้นแม้แต่นิดเดียว
                 const READ_ONLY_FNS = [
-                    'getInventoryData', 'webNotesList', 'webGetStockLevels', 'getLoginUsers', 'webGetNotes',
+                    'getInventoryData', 'webNotesList', 'webFileImportCheck', 'webFileImportList', 'webGetStockLevels', 'getLoginUsers', 'webGetNotes',
                     'getUserHistory', 'webGetNextCode', 'webGetStockTakeProgress', 'webGetStockTakeReport',
                     'webGetStockTakeDiffs', 'webGetItemRecentWithdraws', 'webGetMyRetroWithdraws',
                     'webGetMyPendingRetroWithdraws', 'webGetPendingWebRequests', 'webGetMyPendingRequests',
@@ -9932,6 +9932,10 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                 '<input type="file" class="form-control mb-3" id="brFile" accept=".xlsx,.xls,.csv" onchange="brPick(this)">' +
                 '<button class="btn btn-sm btn-outline-secondary" onclick="brTemplate()"><i class="fas fa-download me-1"></i>ดาวน์โหลดไฟล์ตัวอย่าง</button>';
             document.getElementById('brFoot').innerHTML = '<button class="btn btn-secondary" onclick="brClose()">ปิด</button>';
+            _ntdCall('webFileImportList', []).then(res => {
+                const el = document.getElementById('brBody'); if (!res || !res.success || !(res.items || []).length || !document.getElementById('brFile')) return;
+                el.insertAdjacentHTML('beforeend', '<hr><div class="fw-bold mb-1">ไฟล์ที่เคยรับเข้าแล้ว (ล่าสุด)</div><div class="table-responsive"><table class="table table-sm"><thead><tr><th>ไฟล์</th><th>เมื่อ</th><th>โดย</th><th class="text-end">รายการ</th><th class="text-end">ชิ้น</th></tr></thead><tbody>' + res.items.slice(0, 15).map(x => { let d = ''; try { d = new Date(x.imported_at).toLocaleString('th-TH', { dateStyle: 'short', timeStyle: 'short' }); } catch (e) { } return '<tr><td>' + escapeHtml(x.file_name) + '</td><td>' + escapeHtml(d) + '</td><td>' + escapeHtml(x.imported_by_name || '-') + '</td><td class="text-end">' + ((x.rows_received || 0) + (x.rows_created || 0)) + '</td><td class="text-end">' + (x.qty_total || 0) + '</td></tr>'; }).join('') + '</tbody></table></div>');
+            }).catch(() => { });
         }
         function brTemplate() {
             const wb = XLSX.utils.book_new();
@@ -9941,8 +9945,19 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
         function brPick(inp) {
             const f = inp.files && inp.files[0]; if (!f) return;
             const rd = new FileReader();
-            rd.onload = e => { try { brParse(new Uint8Array(e.target.result), f.name); } catch (err) { brAlert('อ่านไฟล์ไม่สำเร็จ: ' + escapeHtml(String(err && err.message || err)), 'danger'); } };
+            rd.onload = e => { try { const u8 = new Uint8Array(e.target.result); _br.hash = ''; _br.seen = null; brParse(u8, f.name); brHistCheck(u8, f.name); } catch (err) { brAlert('อ่านไฟล์ไม่สำเร็จ: ' + escapeHtml(String(err && err.message || err)), 'danger'); } };
             rd.readAsArrayBuffer(f);
+        }
+        async function _brHash(u8) { try { const d = await crypto.subtle.digest('SHA-256', u8); return Array.from(new Uint8Array(d)).map(b => b.toString(16).padStart(2, '0')).join(''); } catch (e) { return ''; } }
+        function _brFmtImp(x) { let d = ''; try { d = new Date(x.imported_at).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { } return escapeHtml(d) + ' โดย ' + escapeHtml(x.imported_by_name || '-') + ' (รับเข้า ' + (x.rows_received || 0) + ' · สร้างใหม่ ' + (x.rows_created || 0) + ' รายการ, รวม ' + (x.qty_total || 0) + ' ชิ้น)'; }
+        async function brHistCheck(u8, fname) {
+            const h = await _brHash(u8); _br.hash = h; if (!h) return;
+            try {
+                const res = await _ntdCall('webFileImportCheck', [[{ hash: h, name: fname }]]); if (!res || !res.success) return;
+                _br.seen = res; const same = res.sameContent || [], nm = res.sameName || [];
+                if (same.length) brAlert('⚠️ <b>ไฟล์นี้เคยรับเข้าแล้ว</b> (เนื้อหาตรงกัน' + (same[0].file_name !== fname ? ' แม้ชื่อไฟล์เดิมคือ "' + escapeHtml(same[0].file_name) + '"' : '') + ')<br>' + same.slice(0, 3).map(_brFmtImp).join('<br>') + '<br>ถ้ารับเข้าซ้ำ ยอดสต็อกจะเพิ่มซ้ำอีกรอบ', 'warning');
+                else if (nm.length) brAlert('ℹ️ เคยมีไฟล์ชื่อ "' + escapeHtml(fname) + '" รับเข้าแล้ว แต่ <b>เนื้อหาไม่เหมือนเดิม</b> (อาจเป็นไฟล์ฉบับแก้ไข)<br>' + _brFmtImp(nm[0]), 'info');
+            } catch (e) { }
         }
         function brParse(buf, fname) {
             _br.buf = buf; _br.imgN = 0;
@@ -10160,7 +10175,8 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
             const rk = 'รับเข้าจากไฟล์ ' + _br.file;
             const done = new Set((allData.history || []).filter(h => String(h.remark || '').indexOf(rk) === 0).map(h => String(h.code)));
             const again = sel.filter(r => done.has(r.pick)).length + newRows.filter(r => r.sku && done.has(r.sku)).length;
-            const ok = await brAsk('<b>ยืนยัน ' + sel0.length + ' รายการ?</b><br>รับเข้ารายการเดิม ' + sel.length + ' · สร้างรายการใหม่ ' + newRows.length + '<br>รวม ' + formatNumber(tot) + ' ชิ้น<br>' + (again ? '<b style="color:#d97706">⚠️ ' + again + ' รายการเคยรับเข้าจากไฟล์ชื่อเดียวกันนี้แล้ว — อาจซ้ำ</b><br>' : '') + '<small>เมื่อยืนยันแล้วจะเพิ่มยอดสต็อกทันที</small>', 'ยืนยัน รับเข้า', 'กลับไปตรวจ');
+            const seenW = (_br.seen && (_br.seen.sameContent || []).length) ? '<div class="mb-2" style="color:#dc2626"><b>⚠️ ไฟล์นี้เคยรับเข้าแล้ว</b> — ยืนยันว่าต้องการรับเข้าซ้ำจริงๆ?</div>' : '';
+            const ok = await brAsk(seenW + '<b>ยืนยัน ' + sel0.length + ' รายการ?</b><br>รับเข้ารายการเดิม ' + sel.length + ' · สร้างรายการใหม่ ' + newRows.length + '<br>รวม ' + formatNumber(tot) + ' ชิ้น<br>' + (again ? '<b style="color:#d97706">⚠️ ' + again + ' รายการเคยรับเข้าจากไฟล์ชื่อเดียวกันนี้แล้ว — อาจซ้ำ</b><br>' : '') + '<small>เมื่อยืนยันแล้วจะเพิ่มยอดสต็อกทันที</small>', 'ยืนยัน รับเข้า', 'กลับไปตรวจ');
             if (!ok) return;
             _br.running = true;
             const foot = document.getElementById('brFoot'); foot.innerHTML = '<div class="w-100"><div class="progress mb-1"><div class="progress-bar bg-success" id="brBar" style="width:0%"></div></div><div class="small text-muted" id="brProg">เริ่มต้น...</div></div>';
@@ -10193,6 +10209,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
             _br.running = false; fails.push(...failNew); failN += failNew.length; okN += okNew;
             try { writeAudit('TRANSACTION', 'รับเข้าจากไฟล์ ' + _br.file + ' — สำเร็จ ' + okN + ' (สร้างใหม่ ' + okNew + ') / ล้มเหลว ' + failN + ' รายการ', failN ? 'FAIL' : 'SUCCESS'); } catch (e) { }
             try { loadData(true); } catch (e) { }
+            if (_br.hash && (okN > 0)) { try { _ntdCall('webFileImportRecord', [[{ hash: _br.hash, name: _br.file, total: sel0.length, received: okN - okNew, created: okNew, failed: failN, qty: sel0.filter(r => r.done).reduce((a, r) => a + r.qty, 0) }]]).then(() => { _br.seen = null; }).catch(() => { }); } catch (e) { } }
             sel0.forEach(r => { if (r.done) { r.on = false; r.pick = ''; r.status = 'done'; } });
             let msg = '<b>สำเร็จ ' + okN + ' รายการ</b>' + imgMsg + pnMsg; if (failN) msg += '<br><span style="color:#dc2626">ล้มเหลว ' + failN + ' รายการ (แถว ' + fails.map(f => f.line).join(', ') + ')</span><br><small>' + escapeHtml(fails[0].err) + '</small>';
             if (failN) { _br.rows = _br.rows.filter(r => r.status !== 'done'); _br.rows.forEach(r => { if (fails.includes(r)) { r.on = true; r.notes.push('ล้มเหลว: ' + r.err); r.status = 'warn'; } }); }
