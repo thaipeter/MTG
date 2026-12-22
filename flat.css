@@ -347,4 +347,19 @@ html.flat:not(.lt) [style*="color: #94a3b8"]{color:#94A3B8!important}
   html.flat .modal .modal-body{flex:1 1 auto;overflow-y:auto;min-height:0}
   html.flat .modal .modal-header,html.flat .modal .modal-footer{flex:0 0 auto}
 }
+@media screen{
+  /* ช่องไฟมาตรฐานของแผงด้านขวา */
+  html.flat .modal .modal-header{padding:16px 24px 12px!important;border-bottom:1px solid var(--border-color)!important;align-items:center}
+  html.flat .modal .modal-footer{padding:12px 24px!important;border-top:1px solid var(--border-color)!important;justify-content:flex-end;gap:8px;margin:0}
+  html.flat .modal .modal-footer>*{margin:0}
+  html.flat .modal .modal-body{padding-left:24px;padding-right:24px}
+  html.flat .modal .modal-body.p-0{padding-left:0;padding-right:0}
+  /* ประวัติรายการ: การ์ดสินค้าเรียงเป็นแถวตามความกว้างแผง ไม่บีบกัน */
+  html.flat #receiveHistoryModal .modal-body>div:first-child{flex-wrap:wrap;gap:12px 18px!important;padding:16px 24px!important}
+  html.flat #receiveHistoryModal .modal-body>div:first-child>.flex-grow-1{flex:1 1 220px;min-width:0}
+  html.flat #receiveHistoryModal .modal-body>div:first-child>.flex-column{flex:1 1 100%;flex-direction:row!important;flex-wrap:wrap;align-items:center!important;justify-content:space-between;gap:10px!important;padding-top:10px;border-top:1px solid var(--border-color)}
+  html.flat #receiveHistoryModal #rhPills{justify-content:flex-start!important}
+  html.flat #receiveHistoryModal .modal-body>div.px-4{padding-left:24px!important;padding-right:24px!important}
+  html.flat #receiveHistoryModal #rhTimelineWrap{max-height:none!important;overflow:visible!important;padding:6px 0!important}
+}
 @media (prefers-reduced-motion:reduce){html.flat .modal.fade .modal-dialog{transition:none}}
