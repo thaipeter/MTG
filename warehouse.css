@@ -62,3 +62,5 @@
 #warehouseMap .wm-world{position:absolute;inset:0;pointer-events:none}
 #warehouseMap .wm-lbl.off{opacity:.18;pointer-events:none}
 #warehouseMap .wm-nogl{padding:24px;color:#e2e8f0;pointer-events:auto}
+#warehouseMap .wm-capbox{border-top:1px solid #334155;margin-top:6px;padding:4px 0 6px}
+#warehouseMap .wm-link{background:none;border:0;color:#7dd3fc;text-decoration:underline;font-size:.85rem;padding:4px 6px;margin-left:6px}
