@@ -89,7 +89,7 @@
       '<div class="wm-bar"><div class="wm-search"><i class="fas fa-search"></i><input id="wmQ" type="search" placeholder="ค้นหาสินค้าเพื่อดูว่าอยู่ช่องไหน (ชื่อ / รหัส / Part No.)" value="' + esc(S.q) + '" oninput="wmSearch(this.value)"></div><div class="wm-chips">' + chips + '</div></div>' +
       focusBar +
       '<div class="wm-grid"><div class="wm-stagewrap"><div id="wmStage" class="wm-stage"><div id="wmWorld" class="wm-world"></div></div>' +
-      '<div class="wm-ctl"><label>หมุน <input type="range" min="-80" max="80" value="' + S.rot + '" oninput="wmView(\'rot\',this.value)"></label><label>เอียง <input type="range" min="20" max="80" value="' + S.tilt + '" oninput="wmView(\'tilt\',this.value)"></label><label>ซูม <input type="range" min="40" max="220" value="' + Math.round(S.zoom * 100) + '" oninput="wmView(\'zoom\',this.value)"></label><button class="btn btn-sm btn-outline-secondary" onclick="wmReset()">รีเซ็ตมุมมอง</button></div>' + pager + '</div>' +
+      '<div class="wm-ctl"><label>หมุน <input type="range" min="-180" max="180" value="' + S.rot + '" oninput="wmView(\'rot\',this.value)"></label><label>เอียง <input type="range" min="20" max="80" value="' + S.tilt + '" oninput="wmView(\'tilt\',this.value)"></label><label>ซูม <input type="range" min="40" max="220" value="' + Math.round(S.zoom * 100) + '" oninput="wmView(\'zoom\',this.value)"></label><button class="btn btn-sm btn-outline-secondary" onclick="wmReset()">รีเซ็ตมุมมอง</button></div>' + pager + '</div>' +
       '<div id="wmSide" class="wm-side"></div></div>';
     drawWorld(); side(); bindDrag();
   }
@@ -102,6 +102,12 @@
       '<i class="f bk" style="width:' + w + 'px;height:' + h + 'px;top:0;transform:rotateX(90deg)"></i>' +
       '<i class="f lf" style="width:' + d + 'px;height:' + h + 'px;left:0;transform:rotateZ(90deg) rotateX(90deg)"></i>' +
       '<i class="f rt" style="width:' + d + 'px;height:' + h + 'px;left:' + w + 'px;transform:rotateZ(90deg) rotateX(90deg)"></i></div>';
+  }
+  function shades(c) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(c || ''); if (!m) return '--cc:' + c;
+    var n = parseInt(m[1], 16), ch = [n >> 16 & 255, n >> 8 & 255, n & 255];
+    function f(k) { return 'rgb(' + ch.map(function (v) { return Math.max(0, Math.min(255, Math.round(v * k))); }).join(',') + ')'; }
+    return '--cc:' + f(1) + ';--ct:' + f(1.3) + ';--cs:' + f(.78);
   }
   function slotState(code, hits) {
     var arr = O()[code]; if (!arr || !arr.length) return '';
@@ -123,13 +129,13 @@
         h += '<div class="wm-c ' + cls + '" data-slot="' + code + '" style="transform:translate3d(' + x + 'px,3px,' + (z + 3.5) + 'px);width:' + (CW - 4) + 'px;height:' + (DEP - 6) + 'px"><i class="f t" style="width:100%;height:100%;transform:translateZ(0)"></i></div>';
         if (n) {
           var bi = S.sim ? S.sim.slotBlock[code] : -1, dim = S.sim && S.sim.hi != null && S.sim.hi !== bi;
-          h += cube(x + 1, 6, z + 3, CW - 6, DEP - 12, Math.min(LH - 14, 16 + Math.min(n, 4) * 10), 'box ' + (S.sim ? 'cat' : st) + (st === 'hit' && S.sim ? ' hit' : '') + (dim ? ' dim' : '') + (S.sel === code ? ' sel' : ''), 'data-slot="' + code + '"', S.sim ? '--cc:' + S.sim.blocks[bi].color : '');
+          h += cube(x + 1, 6, z + 3, CW - 6, DEP - 12, Math.min(LH - 14, 16 + Math.min(n, 4) * 10), 'box ' + (S.sim ? 'cat' : st) + (st === 'hit' && S.sim ? ' hit' : '') + (dim ? ' dim' : '') + (S.sel === code ? ' sel' : ''), 'data-slot="' + code + '"', S.sim ? shades(S.sim.blocks[bi].color) : '');
         }
       }
       // ป้ายเลขชั้น
-      h += '<div class="wm-lbl lv" style="transform:translate3d(-14px,' + (DEP / 2) + 'px,' + (z + 18) + 'px) rotateZ(calc(var(--rot) * -1)) rotateX(calc(var(--tilt) * -1)) translate(-50%,-50%)">' + lv + '</div>';
+      h += '<div class="wm-lbl lv" style="" data-t="translate3d(-14px,' + (DEP / 2) + 'px,' + (z + 18) + 'px)">' + lv + '</div>';
     }
-    h += '<div class="wm-lbl rk" data-rack="' + r.id + '" style="transform:translate3d(' + (W / 2) + 'px,' + (DEP / 2) + 'px,' + (H + 26) + 'px) rotateZ(calc(var(--rot) * -1)) rotateX(calc(var(--tilt) * -1)) translate(-50%,-50%)" title="กดเพื่อดูเฉพาะแล็คนี้">' + esc(r.name) + '</div>';
+    h += '<div class="wm-lbl rk" data-rack="' + r.id + '" data-t="translate3d(' + (W / 2) + 'px,' + (DEP / 2) + 'px,' + (H + 26) + 'px)" title="กดเพื่อดูเฉพาะแล็คนี้">' + esc(r.name) + '</div>';
     return h + '</div>';
   }
   function drawWorld() {
@@ -150,16 +156,17 @@
     var st = $('wmStage'), w = $('wmWorld'); if (!st || !w || !w._ext) return;
     var sw = st.clientWidth || 800, need = (w._ext.w + 240) * (1 + Math.abs(Math.sin(S.rot * Math.PI / 180)) * 0.5);
     var sc = Math.min(1.6, sw / need) * S.zoom;
-    st.style.setProperty('--rot', S.rot + 'deg'); st.style.setProperty('--tilt', S.tilt + 'deg');
+    var ls = w.querySelectorAll('.wm-lbl'), bb = ' rotateZ(' + (-S.rot) + 'deg) rotateX(' + (-S.tilt) + 'deg) translate(-50%,-50%)';
+    for (var i = 0; i < ls.length; i++) ls[i].style.transform = ls[i].getAttribute('data-t') + bb;
     w.style.transform = 'scale(' + sc.toFixed(3) + ') rotateX(' + S.tilt + 'deg) rotateZ(' + S.rot + 'deg)';
     st.style.height = Math.max(360, Math.min(640, 200 + (w._ext.d + w._maxH) * sc * 0.9)) + 'px';
   }
   window.wmView = function (k, v) { v = Number(v); if (k === 'zoom') S.zoom = v / 100; else S[k] = v; fit(); };
   window.wmReset = function () { S.rot = -24; S.tilt = 56; S.zoom = 1; render(); };
   function bindDrag() {
-    var st = $('wmStage'); if (!st) return; var down = null, moved = false;
+    var st = $('wmStage'); if (!st) return; var down = null, moved = false, raf = 0;
     st.addEventListener('pointerdown', function (e) { down = { x: e.clientX, y: e.clientY, rot: S.rot, tilt: S.tilt }; moved = false; });
-    window.addEventListener('pointermove', function (e) { if (!down) return; var dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.abs(dx) + Math.abs(dy) > 6) moved = true; if (!moved) return; S.rot = Math.max(-80, Math.min(80, down.rot + dx * 0.4)); S.tilt = Math.max(20, Math.min(80, down.tilt - dy * 0.3)); fit(); });
+    window.addEventListener('pointermove', function (e) { if (!down) return; var dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.abs(dx) + Math.abs(dy) > 6) moved = true; if (!moved) return; var r = down.rot + dx * 0.4; r = ((r + 180) % 360 + 360) % 360 - 180; S.rot = r; S.tilt = Math.max(15, Math.min(85, down.tilt - dy * 0.3)); if (!raf) raf = requestAnimationFrame(function () { raf = 0; fit(); }); });
     window.addEventListener('pointerup', function () { down = null; setTimeout(function () { moved = false; }, 0); });
     st.addEventListener('click', function (e) {
       if (moved) return;
