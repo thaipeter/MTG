@@ -2,7 +2,7 @@
    รหัสตำแหน่ง = แล็ค-ชั้น-ช่อง เช่น A-2-5  (เก็บในช่อง Location ของสินค้า คั่นหลายตำแหน่งด้วย ", ")
    ข้อมูลแล็คเก็บในตาราง storage_racks ผ่าน notes-api (webRackList / webRackSave / webRackDelete) */
 (function () {
-  var CW = 30, DEP = 54, LH = 66, POST = 4;      // กว้างต่อช่อง, ลึก, สูงต่อชั้น (หน่วยพิกเซลในฉาก)
+  var CW = 30, DEP = 54, LH = 66, POST = 12, Z0 = 26, SH = 11, BH = 36;      // กว้างต่อช่อง, ลึก, สูงต่อชั้น (หน่วยพิกเซลในฉาก)
   var PER_PAGE = 6;                               // จำนวนแล็คที่วาดพร้อมกัน
   var S = window._wm = { racks: [], loaded: false, zone: 'all', focus: '', q: '', sel: '', rot: -24, tilt: 56, zoom: 1, edit: false, page: 0, occ: {}, legacy: 0, pick: null, built: false, sim: null, rpos: {}, caps: {}, capsOk: false, capMode: false, capQ: '', capCat: '', tgt: null, bd: null, it: '' };
   function O() { return S.sim ? S.sim.occ : S.occ; }
@@ -154,64 +154,153 @@
   }
 
   // ---------- วาด 3 มิติ ----------
-  function cube(x, y, z, w, d, h, cls, attrs, extra) {
-    return '<div class="wm-c ' + (cls || '') + '" ' + (attrs || '') + ' style="transform:translate3d(' + x + 'px,' + y + 'px,' + z + 'px);width:' + w + 'px;height:' + d + 'px;' + (extra || '') + '">' +
-      '<i class="f t" style="width:' + w + 'px;height:' + d + 'px;transform:translateZ(' + h + 'px)"></i>' +
-      '<i class="f fr" style="width:' + w + 'px;height:' + h + 'px;top:' + d + 'px;transform:rotateX(90deg)"></i>' +
-      '<i class="f bk" style="width:' + w + 'px;height:' + h + 'px;top:0;transform:rotateX(90deg)"></i>' +
-      '<i class="f lf" style="width:' + d + 'px;height:' + h + 'px;left:0;transform:rotateZ(90deg) rotateX(90deg)"></i>' +
-      '<i class="f rt" style="width:' + d + 'px;height:' + h + 'px;left:' + w + 'px;transform:rotateZ(90deg) rotateX(90deg)"></i></div>';
+  // วาดด้วย WebGL (การ์ดจอ): ผืนผ้าใบเดียวใช้ซ้ำทุกครั้ง  พิกัดฉากกับสูตรมุมมองตรงกับ view()
+  var G = { gl: null, cv: null, parts: [], sel: null, codes: [], v: null };
+  function hex(c) { var n = parseInt(c.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+  function sh(c, k) { return [Math.min(255, c[0] * k), Math.min(255, c[1] * k), Math.min(255, c[2] * k)]; }
+  function Mesh() { this.a = []; }
+  // จุดละ 9 ค่า: ตำแหน่ง 3, สี 3, รหัสช่อง 3
+  Mesh.prototype.poly = function (pts, c, id) {
+    var i0 = id & 255, i1 = id >> 8 & 255; c = [c[0] / 255, c[1] / 255, c[2] / 255];
+    for (var i = 1; i < pts.length - 1; i++) [pts[0], pts[i], pts[i + 1]].forEach(function (p) { this.a.push(p[0], p[1], p[2], c[0], c[1], c[2], i0 / 255, i1 / 255, 0); }, this);
+  };
+  Mesh.prototype.box = function (x, y, z, w, d, h, c, id, top) {
+    var X = x + w, Y = y + d, Z = z + h, q = this; id = id || 0;
+    q.poly([[x, y, Z], [X, y, Z], [X, Y, Z], [x, Y, Z]], top || sh(c, 1.22), id); q.poly([[x, y, z], [X, y, z], [X, Y, z], [x, Y, z]], sh(c, .45), id);
+    q.poly([[x, Y, z], [X, Y, z], [X, Y, Z], [x, Y, Z]], c, id); q.poly([[x, y, z], [X, y, z], [X, y, Z], [x, y, Z]], c, id);
+    q.poly([[x, y, z], [x, Y, z], [x, Y, Z], [x, y, Z]], sh(c, .72), id); q.poly([[X, y, z], [X, Y, z], [X, Y, Z], [X, y, Z]], sh(c, .72), id);
+  };
+  var VS = 'attribute vec3 p;attribute vec3 c;attribute vec3 i;uniform vec4 r;uniform vec4 m;uniform vec4 n;uniform float k;varying vec3 o;' +
+    'void main(){float x=p.x*r.x-p.y*r.y;float y=p.x*r.y+p.y*r.x;float u=y*r.z-p.z*r.w;float d=y*r.w+p.z*r.z;' +
+    'gl_Position=vec4((x*m.x+m.y)*m.w,-(u*m.x+m.z)*n.x,n.y+n.z*d,1.0-d/1900.0);o=k>0.5?i:c;}';
+  var FS = 'precision mediump float;varying vec3 o;uniform float a;void main(){gl_FragColor=vec4(o*a,a);}';
+  function glInit() {
+    if (G.gl) return true; if (G.bad) return false;
+    var cv = document.createElement('canvas'), gl = cv.getContext('webgl', { antialias: true, alpha: true }); if (!gl) { G.bad = true; return false; }
+    cv.className = 'wm-cv'; G.cv = cv;
+    cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); G.gl = null; G.parts = []; G.sel = null; });
+    cv.addEventListener('webglcontextrestored', function () { glSetup(gl); if ($('wmWorld')) drawWorld(); });
+    glSetup(gl); return true;
   }
-  function shades(c) {
-    var m = /^#?([0-9a-f]{6})$/i.exec(c || ''); if (!m) return '--cc:' + c;
-    var n = parseInt(m[1], 16), ch = [n >> 16 & 255, n >> 8 & 255, n & 255];
-    function f(k) { return 'rgb(' + ch.map(function (v) { return Math.max(0, Math.min(255, Math.round(v * k))); }).join(',') + ')'; }
-    return '--cc:' + f(1) + ';--ct:' + f(1.3) + ';--cs:' + f(.78);
+  function glSetup(gl) {
+    var pr = gl.createProgram();
+    [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]].forEach(function (x) { var o = gl.createShader(x[0]); gl.shaderSource(o, x[1]); gl.compileShader(o); gl.attachShader(pr, o); });
+    ['p', 'c', 'i'].forEach(function (n, i) { gl.bindAttribLocation(pr, i, n); });
+    gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error('WebGL: ' + gl.getProgramInfoLog(pr));
+    gl.useProgram(pr); [0, 1, 2].forEach(function (i) { gl.enableVertexAttribArray(i); });
+    G.u = {}; ['r', 'm', 'n', 'k', 'a'].forEach(function (n) { G.u[n] = gl.getUniformLocation(pr, n); });
+    gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); G.gl = gl;
   }
+  // เครื่องที่วาดไม่ทัน: ลดความละเอียดเฉพาะตอนกำลังขยับ แล้วกลับมาคมชัดเมื่อหยุด
+  function moving() { var n = performance.now(), d = n - (G.tm || 0); G.tm = n; if (d < 400) { G.slow = d > 45 ? (G.slow || 0) + 1 : 0; if (G.slow >= 3) G.q = Math.max(.4, (G.q || 1) * .7); } }
+  function rest() { G.slow = 0; if (G.q && G.q !== 1) { G.q = 1; paint(); } }
+  function buf(mesh) { var gl = G.gl, b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(mesh.a), gl.STATIC_DRAW); return { b: b, n: mesh.a.length / 9 }; }
+  function bindDraw(o, mode) { var gl = G.gl; gl.bindBuffer(gl.ARRAY_BUFFER, o.b); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 36, 0); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 36, 12); gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 36, 24); gl.drawArrays(mode, 0, o.n); }
+  function paint(pick) {
+    var gl = G.gl, v = G.v, st = $('wmStage'); if (!gl || !v || !st) return;
+    var w = st.clientWidth, h = st.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1) * (pick ? 1 : G.q || 1), pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+    if (pick) { pw = G.cv.width; ph = G.cv.height; }
+    if (G.cv.width !== pw || G.cv.height !== ph) { G.cv.width = pw; G.cv.height = ph; }
+    var R = v.R, N = Math.min(R, 1750), b = -((1900 - N) + (1900 + R)) / 1900 / (N + R), a = -(1900 - N) / 1900 - b * N;
+    gl.viewport(0, 0, pw, ph); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.uniform4f(G.u.r, Math.cos(v.r), Math.sin(v.r), Math.cos(v.t), Math.sin(v.t)); gl.uniform4f(G.u.m, v.sc, v.tx, v.ty, 2 / w); gl.uniform4f(G.u.n, 2 / h, a, b, 0);
+    gl.uniform1f(G.u.k, pick ? 1 : 0); gl.uniform1f(G.u.a, 1); gl.disable(gl.BLEND); gl.depthMask(true);
+    G.parts.forEach(function (o) { if (!o.off && !(pick && o.floor)) bindDraw(o.g, gl.TRIANGLES); });
+    if (pick) return;
+    gl.enable(gl.BLEND); gl.depthMask(false);
+    // แล็คที่ไม่เกี่ยว: ลงความลึกก่อนแล้วค่อยลงสีจาง จะได้ไม่ซ้อนกันรก
+    var gh = G.parts.filter(function (o) { return o.off; });
+    if (gh.length) { gl.depthMask(true); gl.colorMask(false, false, false, false); gh.forEach(function (o) { bindDraw(o.g, gl.TRIANGLES); }); gl.colorMask(true, true, true, true); gl.depthMask(false); gl.uniform1f(G.u.a, .16); gh.forEach(function (o) { bindDraw(o.g, gl.TRIANGLES); }); }
+    if (G.sel) { gl.uniform1f(G.u.a, .28); bindDraw(G.sel.f, gl.TRIANGLES); gl.disable(gl.DEPTH_TEST); gl.uniform1f(G.u.a, 1); bindDraw(G.sel.l, gl.TRIANGLES); gl.enable(gl.DEPTH_TEST); }
+    gl.depthMask(true);
+  }
+  // คลิกตรงไหน = ช่องไหน: วาดรหัสช่องเป็นสีแล้วอ่านสีใต้เมาส์
+  function pickAt(cx, cy) {
+    var gl = G.gl; if (!gl) return ''; var q = G.cv.getBoundingClientRect(), k = G.cv.width / q.width, px = new Uint8Array(4);
+    // วาดลงกรอบแยกที่ไม่ลบรอยหยัก ไม่งั้นรหัสที่ขอบกล่องจะปนกันแล้วได้ช่องผิด
+    var W = G.cv.width, H = G.cv.height, fb = gl.createFramebuffer(), tx = gl.createTexture(), rb = gl.createRenderbuffer();
+    gl.bindTexture(gl.TEXTURE_2D, tx); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, W, H);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
+    paint(true); gl.readPixels(Math.floor((cx - q.left) * k), H - 1 - Math.floor((cy - q.top) * k), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.deleteTexture(tx); gl.deleteRenderbuffer(rb);
+    return px[3] === 255 ? G.codes[px[0] + px[1] * 256] || '' : '';
+  }
+  // จุดในฉาก → พิกเซลในกรอบ
+  function proj(x, y, z) {
+    var v = G.v, w = $('wmWorld'), st = $('wmStage'); x -= w._ext.w / 2; y -= w._ext.d / 2;
+    var x1 = x * Math.cos(v.r) - y * Math.sin(v.r), y1 = x * Math.sin(v.r) + y * Math.cos(v.r), f = 1900 / (1900 - (y1 * Math.sin(v.t) + z * Math.cos(v.t)));
+    return [st.clientWidth / 2 + (x1 * v.sc + v.tx) * f, st.clientHeight / 2 + ((y1 * Math.cos(v.t) - z * Math.sin(v.t)) * v.sc + v.ty) * f];
+  }
+  S.slotRect = function (code) { var m = code.match(TOKEN), p = S.rpos[m[1]], x = (m[3] - 1) * CW, z = Z0 + (m[2] - 1) * LH, o = [1e9, 1e9, -1e9, -1e9]; [x, x + CW].forEach(function (a) { [p[1] + 3, p[1] + DEP - 3].forEach(function (b) { [z, z + BH].forEach(function (c) { var q = proj(a, b, c); o = [Math.min(o[0], q[0]), Math.min(o[1], q[1]), Math.max(o[2], q[0]), Math.max(o[3], q[1])]; }); }); }); return o; };
   function slotState(code, hits) {
     var arr = O()[code]; if (!arr || !arr.length) return '';
     if (hits[code]) return 'hit';
     var low = arr.some(function (it) { return Number(it.stock) <= Number(it.min || 0) && Number(it.min || 0) > 0; });
     return low ? 'low' : 'ok';
   }
-  function rackHtml(r, ox, oy) {
-    var W = r.slots * CW, H = r.levels * LH, hits = {}; matches().forEach(function (k) { hits[k] = 1; });
-    var h = '<div class="wm-rack" data-r="' + r.id + '" style="transform:translate3d(' + ox + 'px,' + oy + 'px,0)">';
-    // เสา 4 ต้น
-    [[0, 0], [W - POST, 0], [0, DEP - POST], [W - POST, DEP - POST]].forEach(function (p) { h += cube(p[0], p[1], 0, POST, POST, H + 8, 'post'); });
+  var STEEL = [104, 118, 124], RED = [178, 38, 44], BLACK = [40, 44, 48], METAL = [[176, 184, 188], [120, 130, 136], [214, 218, 220], [92, 100, 106], [150, 156, 150]];
+  // กล่องปากเปิด: ผนังข้างลาดลงหาขอบหน้าเตี้ย มีของอยู่ข้างใน  fc: 1 หันหน้า +y, -1 หันหน้า -y
+  function bin(m, x, y0, z, fc, c, id, n, dim) {
+    var D = DEP - 13, yb = fc > 0 ? y0 + 9 : y0 + DEP - 9, Y = function (t) { return yb + fc * t; }, x0 = x + 1, x1 = x + CW - 1, lip = BH * .45, w = 1.6, z0 = z + .3;
+    var side = function (xx, k) { m.poly([[xx, Y(0), z0], [xx, Y(D), z0], [xx, Y(D), z + lip], [xx, Y(D * .7), z + BH], [xx, Y(0), z + BH]], sh(c, k), id); };
+    side(x0, .74); side(x1, .74); side(x0 + w, .62); side(x1 - w, .62);
+    // ขอบบน (เห็นความหนา)
+    [[x0, x0 + w], [x1 - w, x1]].forEach(function (q) { m.poly([[q[0], Y(0), z + BH], [q[1], Y(0), z + BH], [q[1], Y(D * .7), z + BH], [q[0], Y(D * .7), z + BH]], sh(c, 1.25), id); m.poly([[q[0], Y(D * .7), z + BH], [q[1], Y(D * .7), z + BH], [q[1], Y(D), z + lip], [q[0], Y(D), z + lip]], sh(c, 1.12), id); });
+    m.poly([[x0, Y(0), z0], [x1, Y(0), z0], [x1, Y(0), z + BH], [x0, Y(0), z + BH]], sh(c, .85), id);
+    m.poly([[x0, Y(D), z0], [x1, Y(D), z0], [x1, Y(D), z + lip], [x0, Y(D), z + lip]], c, id);
+    m.poly([[x0, Y(D), z + lip], [x1, Y(D), z + lip], [x1, Y(D - 2), z + lip], [x0, Y(D - 2), z + lip]], sh(c, 1.28), id);
+    m.poly([[x0, Y(D - 2), z0], [x1, Y(D - 2), z0], [x1, Y(D - 2), z + lip], [x0, Y(D - 2), z + lip]], sh(c, .7), id);
+    // แถบป้ายหน้ากล่อง
+    if (!dim) m.poly([[x + 8, Y(D + .3), z + 4], [x + CW - 8, Y(D + .3), z + 4], [x + CW - 8, Y(D + .3), z + 11], [x + 8, Y(D + .3), z + 11]], [236, 238, 235], id);
+    m.poly([[x0, Y(0), z + 5], [x1, Y(0), z + 5], [x1, Y(D - 2), z + 5], [x0, Y(D - 2), z + 5]], sh(c, .42), id);
+    var rnd = function (k) { var t = Math.sin(id * 12.9898 + k * 78.233) * 43758.5453; return t - Math.floor(t); };
+    for (var i = 0; i < 3 + Math.min(n, 4); i++) { var bw = 6 + rnd(i) * 7, bd = 7 + rnd(i + 9) * 9, bx = x0 + w + rnd(i + 20) * (CW - 2 - 2 * w - bw), by = 2 + rnd(i + 30) * (D - 6 - bd), bh = 5 + rnd(i + 40) * 9; m.box(bx, fc > 0 ? Y(by) : Y(by + bd), z + 5, bw, bd, bh, dim ? [52, 63, 84] : METAL[(id + i) % 5], id); }
+  }
+  function rackMesh(r, oy, fc, paired) {
+    var m = new Mesh(), hits = {}; matches().forEach(function (k) { hits[k] = 1; });
+    var W = r.slots * CW, ox = 0, yf = fc > 0 ? oy + DEP - 5 : oy;
     for (var lv = 1; lv <= r.levels; lv++) {
-      var z = (lv - 1) * LH;
-      h += cube(0, 0, z, W, DEP, 3, 'shelf', 'data-rid="' + r.id + '" data-lv="' + lv + '" data-s0="1" data-n="' + r.slots + '"');
-      // รวมช่องที่ติดกันและหน้าตาเหมือนกันเป็นก้อนเดียว (ลดจำนวนชิ้นส่วน 3 มิติ → ลื่นขึ้นมาก)
-      var run = null;
-      var flush = function () {
-        if (!run) return;
-        h += cube((run.s0 - 1) * CW + 3, 6, z + 3, run.n * CW - 6, DEP - 12, run.hh, run.cls, 'data-rid="' + r.id + '" data-lv="' + lv + '" data-s0="' + run.s0 + '" data-n="' + run.n + '"', run.ex);
-        run = null;
-      };
+      var z = Z0 + (lv - 1) * LH;
+      // คานเหล็กขอบหน้า + ท่อหัวท้าย
+      m.box(ox, yf, z - SH, W, 5, SH - 3, STEEL); m.box(ox, oy, z - SH, 5, DEP, SH - 3, STEEL); m.box(ox + W - 5, oy, z - SH, 5, DEP, SH - 3, STEEL);
+      if (!paired) m.box(ox, fc > 0 ? oy : oy + DEP - 5, z - SH, W, 5, SH - 3, STEEL);
       for (var sl = 1; sl <= r.slots; sl++) {
-        var code = r.id + '-' + lv + '-' + sl, arr = O()[code], n = arr ? arr.length : 0;
-        if (!n) { flush(); continue; }
-        var st = slotState(code, hits), bi = S.sim ? S.sim.slotBlock[code] : -1, dim = S.sim && S.sim.hi != null && S.sim.hi !== bi;
-        var cls = 'box ' + (S.sim ? 'cat' : st) + (st === 'hit' && S.sim ? ' hit' : '') + (dim ? ' dim' : '');
-        var ex = S.sim ? shades(S.sim.blocks[bi].color) : '', hh = Math.min(LH - 14, 16 + Math.min(n, 4) * 10);
-        if (run && run.cls === cls && run.ex === ex && run.hh === hh) { run.n++; continue; }
-        flush(); run = { s0: sl, n: 1, cls: cls, ex: ex, hh: hh };
+        var code = r.id + '-' + lv + '-' + sl, id = G.codes.push(code) - 1, x = ox + (sl - 1) * CW, arr = O()[code], n = arr ? arr.length : 0;
+        // แผ่นไม้ดำขอบแดง (แบ่งตามช่องเพื่อให้คลิกช่องว่างได้)
+        m.box(x, oy, z - 3, CW, DEP, 3, RED, id, sl % 2 ? BLACK : sh(BLACK, 1.18));
+        if (!n) continue;
+        var st = slotState(code, hits), bi = S.sim ? S.sim.slotBlock[code] : -1, dim = !!(S.sim && S.sim.hi != null && S.sim.hi !== bi);
+        var c = st === 'hit' ? [242, 72, 56] : dim ? [62, 74, 98] : S.sim ? hex(S.sim.blocks[bi].color) : st === 'low' ? [232, 98, 30] : [240, 178, 6];
+        bin(m, x, oy, z, fc, c, id, n, dim && st !== 'hit');
       }
-      flush();
-      h += '<div class="wm-lbl lv" data-t="translate3d(-14px,' + (DEP / 2) + 'px,' + (z + 18) + 'px)">' + lv + '</div>';
     }
-    h += '<div class="wm-lbl rk" data-rack="' + r.id + '" data-t="translate3d(' + (W / 2) + 'px,' + (DEP / 2) + 'px,' + (H + 26) + 'px)" title="กดเพื่อดูเฉพาะแล็คนี้">' + esc(r.name) + '</div>';
-    return h + '</div>';
+    return m;
+  }
+  // เสาเหล็กกลาง + แขนรับชั้น ใช้ร่วมกันสองด้าน
+  function frameMesh(rs, oy) {
+    var m = new Mesh(), W = 0, L = 0, two = rs.length > 1, yc = two ? oy + DEP : oy + 6; rs.forEach(function (r) { W = Math.max(W, r.slots * CW); L = Math.max(L, r.levels); });
+    var np = Math.max(2, Math.round(W / 200) + 1), inset = Math.min(34, W / 6);
+    for (var i = 0; i < np; i++) {
+      var x = inset + (W - 2 * inset - POST) * i / (np - 1);
+      m.box(x - 5, yc - POST / 2 - 5, 0, POST + 10, POST + 10, 2, STEEL);
+      m.box(x, yc - POST / 2, 0, POST, POST, Z0 + (L - 1) * LH - 3, sh(STEEL, .92));
+      for (var lv = 1; lv <= L; lv++) { var z = Z0 + (lv - 1) * LH - SH - 6, y0 = two ? oy + 6 : oy + 1, d = two ? DEP * 2 - 12 : DEP - 7; m.box(x - 5, y0, z, 5, d, 8, sh(STEEL, .85)); m.box(x + POST, y0, z, 5, d, 8, sh(STEEL, .85)); }
+    }
+    return m;
   }
   function showSel() {
-    var old = $('wmSel'); if (old) old.parentNode.removeChild(old);
-    var og = document.querySelector('#wmWorld .wm-origin'); if (!og || !S.sel) return;
-    var m = S.sel.match(TOKEN), pos = m && S.rpos[m[1]]; if (!pos) return;
-    var lv = Number(m[2]), sl = Number(m[3]), z = (lv - 1) * LH;
-    var d = document.createElement('div'); d.id = 'wmSel'; d.className = 'wm-rack'; d.style.transform = 'translate3d(' + pos[0] + 'px,' + pos[1] + 'px,0)';
-    d.innerHTML = cube((sl - 1) * CW + 1, 2, z + 3, CW - 2, DEP - 4, LH - 8, 'selbox');
-    og.appendChild(d);
+    G.sel = null; if (!G.gl) return;
+    var m = S.sel && S.sel.match(TOKEN), p = m && S.rpos[m[1]], w = $('wmWorld');
+    if (p && w && w._ext) {
+      var f = new Mesh(), l = new Mesh(), Yl = [253, 224, 71], x = (m[3] - 1) * CW - w._ext.w / 2, y = p[1] + 2 - w._ext.d / 2, z = Z0 + (m[2] - 1) * LH + .5, d = DEP - 4, h = BH + 5, e = 1.1;
+      f.box(x, y, z, CW, d, h, Yl);
+      [0, d].forEach(function (a) { [0, h].forEach(function (b) { l.box(x - e / 2, y + a - e / 2, z + b - e / 2, CW + e, e, e, Yl, 0, Yl); }); });
+      [0, CW].forEach(function (a) { [0, h].forEach(function (b) { l.box(x + a - e / 2, y - e / 2, z + b - e / 2, e, d + e, e, Yl, 0, Yl); }); [0, d].forEach(function (b) { l.box(x + a - e / 2, y + b - e / 2, z, e, e, h, Yl, 0, Yl); }); });
+      G.sel = { f: buf(f), l: buf(l) };
+    }
+    paint();
   }
   // รูปสินค้า: big = รูปใหญ่ (ตัวที่กดเลือก), ไม่ big = รูปย่อ
   function pic(it, big) {
@@ -228,8 +317,8 @@
     t.style.display = 'block';
     if (S.it) arr = arr.slice().sort(function (a, b) { return (b.code === S.it) - (a.code === S.it); });
     // วางกล่องข้อมูลฝั่งตรงข้ามกับช่องที่เลือก จะได้ไม่บังกัน
-    var sf = document.querySelector('#wmSel .f'), sr = $('wmStage').getBoundingClientRect(), right = false;
-    if (sf) { var q = sf.getBoundingClientRect(); right = (q.left + q.right) / 2 < sr.left + sr.width / 2; }
+    var stw = $('wmStage').clientWidth, sm2 = S.sel.match(TOKEN), right = false;
+    if (G.v && S.rpos[sm2[1]]) { var q = S.slotRect(S.sel); right = (q[0] + q[2]) / 2 < stw / 2; }
     t.style.left = right ? 'auto' : '10px'; t.style.right = right ? '10px' : 'auto';
     t.innerHTML = '<div class="d-flex justify-content-between align-items-start"><div><div class="fw-bold">' + esc(pretty(S.sel)) + '</div>' + (cat ? '<div class="small" style="color:' + cat.color + '">หมวด ' + esc(cat.cat) + '</div>' : '') + '</div><button class="btn btn-sm btn-outline-secondary py-0" onclick="wmClear()">✕</button></div>' +
       (arr.length ? arr.map(function (it) { var big = arr.length === 1 || it.code === S.it; return '<div class="wm-tipit' + (big ? '' : ' row2') + '">' + pic(it, big) + '<div class="wm-tiptx"><div class="fw-semibold">' + esc(it.name) + '</div><div class="small text-muted">' + esc(it.code) + ' · คงเหลือ ' + esc(typeof formatNumber === 'function' ? formatNumber(it.stock) : it.stock) + ' ' + esc(it.unit || '') + '</div>' + (boxNote(it, S.sel) ? '<div class="small">' + boxNote(it, S.sel) + '</div>' : '') + capInput(it) + '</div></div>'; }).join('') : '<div class="small text-muted mt-1">ช่องว่าง</div>');
@@ -237,15 +326,37 @@
   function drawWorld() {
     var world = $('wmWorld'); if (!world) return;
     var list = visibleRacks(), pageList = S.focus ? list : list.slice(S.page * PER_PAGE, (S.page + 1) * PER_PAGE);
-    S.rpos = {}; var AISLE = 120, ROWGAP = 260, y = 0, pos = [], ext = { w: 0, d: 0 }, lastZone = null;
-    pageList.forEach(function (r) {
-      var z = r.zone || ''; if (lastZone !== null) y += DEP + (z === lastZone ? AISLE : ROWGAP); lastZone = z;
-      pos.push([r, 0, y]); S.rpos[r.id] = [0, y]; ext.w = Math.max(ext.w, r.slots * CW); ext.d = y + DEP;
+    // จับคู่แล็คที่อยู่ติดกันในแถวเดียวกันให้หันหลังชนกันบนเสาเดียวกัน (แถวละ 2 ฝั่ง)
+    S.rpos = {}; var AISLE = 130, y = 0, groups = [], ext = { w: 0, d: 0 };
+    for (var gi = 0; gi < pageList.length; gi++) {
+      var A = pageList[gi], C = pageList[gi + 1];
+      if (C && (A.zone || '') === (C.zone || '')) { groups.push([A, C]); gi++; } else groups.push([A]);
+    }
+    groups.forEach(function (g, i) {
+      if (i) y += AISLE; g.y = y;
+      g.forEach(function (r) { S.rpos[r.id] = [0, y, g.length > 1 && r === g[0] ? -1 : 1]; ext.w = Math.max(ext.w, r.slots * CW); y += DEP; });
+      ext.d = y;
     });
-    var h = '<div class="wm-floor" style="width:' + (ext.w + 160) + 'px;height:' + (ext.d + 160) + 'px;transform:translate3d(-80px,-80px,-1px)"></div>';
-    pos.forEach(function (p) { h += rackHtml(p[0], p[1], p[2]); });
-    world.innerHTML = '<div class="wm-origin" style="transform:translate(' + (-ext.w / 2) + 'px,' + (-ext.d / 2) + 'px)">' + h + '</div>';
-    world._ext = ext; world._maxH = Math.max.apply(null, pageList.map(function (r) { return r.levels * LH; }).concat([LH]));
+    if (!glInit()) { world.innerHTML = '<div class="wm-nogl">เบราว์เซอร์นี้ปิดการวาด 3 มิติ (WebGL) อยู่ เปิด "Use graphics acceleration" ในตั้งค่า Chrome แล้วเปิดหน้านี้ใหม่</div>'; return; }
+    var stg = $('wmStage'); if (G.cv.parentNode !== stg) stg.insertBefore(G.cv, stg.firstChild);
+    G.parts.forEach(function (o) { G.gl.deleteBuffer(o.g.b); }); G.parts = []; G.codes = [''];
+    var add = function (m, ids) { for (var i = 0; i < m.a.length; i += 9) { m.a[i] -= ext.w / 2; m.a[i + 1] -= ext.d / 2; } G.parts.push({ g: buf(m), ids: ids, floor: !ids }); };
+    var fl = new Mesh(), fx = -80, fy = -80, fw = ext.w + 160, fd = ext.d + 160, F = [30, 39, 56], FL = [44, 56, 78];
+    fl.poly([[fx, fy, -1], [fx + fw, fy, -1], [fx + fw, fy + fd, -1], [fx, fy + fd, -1]], F, 0);
+    for (var gx = 0; gx <= fw; gx += 60) fl.poly([[fx + gx, fy, -.4], [fx + gx + 1, fy, -.4], [fx + gx + 1, fy + fd, -.4], [fx + gx, fy + fd, -.4]], FL, 0);
+    for (var gy = 0; gy <= fd; gy += 60) fl.poly([[fx, fy + gy, -.4], [fx + fw, fy + gy, -.4], [fx + fw, fy + gy + 1, -.4], [fx, fy + gy + 1, -.4]], FL, 0);
+    add(fl, null);
+    var lb = '';
+    groups.forEach(function (g) {
+      add(frameMesh(g, g.y), g.map(function (r) { return r.id; }));
+      g.forEach(function (r) {
+        var q = S.rpos[r.id], fc = q[2], W = r.slots * CW; add(rackMesh(r, q[1], fc, g.length > 1), [r.id]);
+        for (var lv = 1; lv <= r.levels; lv++) lb += '<div class="wm-lbl lv" data-r="' + r.id + '" data-fc="' + (g.length > 1 ? fc : 0) + '" data-p="-12,' + (q[1] + (fc > 0 ? DEP - 6 : 6)) + ',' + (Z0 + (lv - 1) * LH + 12) + '">' + lv + '</div>';
+        lb += '<div class="wm-lbl rk" data-r="' + r.id + '" data-rack="' + r.id + '" data-p="' + W * (g.length > 1 ? (fc > 0 ? .7 : .3) : .5) + ',' + (q[1] + DEP / 2) + ',' + (Z0 + (r.levels - 1) * LH + BH + 26) + '" title="กดเพื่อดูเฉพาะแล็คนี้">' + esc(r.name) + '</div>';
+      });
+    });
+    world.innerHTML = lb;
+    world._ext = ext; world._maxH = Math.max.apply(null, pageList.map(function (r) { return Z0 + (r.levels - 1) * LH + BH; }).concat([LH]));
     S.bd = tgtBox(); ghost(); fit(); showSel(); tip();
   }
   // ---------- พาไปที่กล่อง ----------
@@ -254,7 +365,7 @@
     var w = $('wmWorld'); if (!S.tgt || !w || !w._ext) return null; var b = null;
     S.tgt.forEach(function (c) {
       var m = c.match(TOKEN), p = m && S.rpos[m[1]]; if (!p) return;
-      var x = p[0] + (m[3] - 1) * CW - w._ext.w / 2, y = p[1] - w._ext.d / 2, z = (m[2] - 1) * LH;
+      var x = p[0] + (m[3] - 1) * CW - w._ext.w / 2, y = p[1] - w._ext.d / 2, z = Z0 + (m[2] - 1) * LH;
       b = b ? [Math.min(b[0], x), Math.max(b[1], x + CW), Math.min(b[2], y), Math.max(b[3], y + DEP), Math.min(b[4], z), Math.max(b[5], z + LH)] : [x, x + CW, y, y + DEP, z, z + LH];
     });
     if (!b) return null;
@@ -264,20 +375,22 @@
   }
   function ghost() {
     var on = {}; (S.tgt || []).forEach(function (c) { on[c.split('-')[0]] = 1; });
-    Array.prototype.forEach.call(document.querySelectorAll('#wmWorld .wm-rack[data-r]'), function (e) { e.classList.toggle('off', !!S.tgt && !on[e.getAttribute('data-r')]); });
+    var off = function (ids) { return !!S.tgt && !ids.some(function (i) { return on[i]; }); };
+    G.parts.forEach(function (o) { o.off = !!o.ids && off(o.ids); });
+    Array.prototype.forEach.call(document.querySelectorAll('#wmWorld .wm-lbl'), function (e) { e.classList.toggle('off', off([e.getAttribute('data-r')])); });
     var b = $('wmAll'); if (b) b.style.display = S.tgt ? '' : 'none';
   }
   var flyId = 0;
   function fly(rot, tilt) {
     var id = ++flyId, from = S.bd || fullBox(), to = tgtBox() || fullBox(), r0 = S.rot, t0 = S.tilt, z0 = S.zoom, dr = ((rot - r0 + 540) % 360) - 180, t1 = null;
     ghost();
-    var end = function () { S.bd = S.tgt ? to : null; S.rot = rot; S.tilt = tilt; S.zoom = 1; fit(); showSel(); tip(); var z = document.querySelectorAll('#warehouseMap .wm-ctl input[type=range]')[2]; if (z) z.value = 100; };
+    var end = function () { S.bd = S.tgt ? to : null; S.rot = rot; S.tilt = tilt; S.zoom = 1; G.slow = 0; G.q = 1; fit(); showSel(); tip(); var z = document.querySelectorAll('#warehouseMap .wm-ctl input[type=range]')[2]; if (z) z.value = 100; };
     if (window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches) { end(); return; }
     var step = function (now) {
       if (id !== flyId) return; if (t1 === null) t1 = now;
       var k = Math.min(1, (now - t1) / 450), e = 1 - Math.pow(1 - k, 3);
       if (k >= 1) { end(); return; }
-      S.bd = from.map(function (v, i) { return v + (to[i] - v) * e; }); S.rot = r0 + dr * e; S.tilt = t0 + (tilt - t0) * e; S.zoom = z0 + (1 - z0) * e; fit();
+      S.bd = from.map(function (v, i) { return v + (to[i] - v) * e; }); S.rot = r0 + dr * e; S.tilt = t0 + (tilt - t0) * e; S.zoom = z0 + (1 - z0) * e; moving(); fit();
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
@@ -292,7 +405,7 @@
       S.page = Math.max(0, Math.floor(l.indexOf(need) / PER_PAGE)); S.bd = null; render();
     } else { var keep = S.bd; drawWorld(); side(); S.bd = keep || fullBox(); fit(); }
     var st = $('wmStage'); if (st && S.tgt) { var q = st.getBoundingClientRect(); if (q.top < 0 || q.bottom > window.innerHeight) st.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
-    if (S.tgt) fly(-18, 72); else fly(-24, 56);
+    if (S.tgt) fly(S.rpos[S.tgt[0].split('-')[0]][2] > 0 ? -18 : 162, 68); else fly(-24, 56);
   }
   function slotsOf(it) { return S.sim ? (S.sim.assign[it.code] || []) : tokens(it.location).map(function (t) { return t.toUpperCase(); }).filter(function (t) { var m = t.match(TOKEN), r = m && rackById(m[1]); return r && +m[2] >= 1 && +m[2] <= r.levels && +m[3] >= 1 && +m[3] <= r.slots; }); }
   window.wmGo = function (el) {
@@ -334,9 +447,14 @@
       sc *= k; tx = (tx - (x0 + x9) / 2) * k; ty = (ty - (y0 + y9) / 2) * k;
     }
     sc *= S.zoom; tx *= S.zoom; ty *= S.zoom;
-    var ls = w.querySelectorAll('.wm-lbl'), bb = ' rotateZ(' + (-S.rot) + 'deg) rotateX(' + (-S.tilt) + 'deg) translate(-50%,-50%)';
-    for (var i = 0; i < ls.length; i++) ls[i].style.transform = ls[i].getAttribute('data-t') + bb;
-    w.style.transform = 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(' + sc.toFixed(3) + ') rotateX(' + S.tilt + 'deg) rotateZ(' + S.rot + 'deg)';
+    G.v = { r: r, t: t, sc: sc, tx: tx, ty: ty, R: Math.sqrt(Math.pow(w._ext.w / 2 + 90, 2) + Math.pow(w._ext.d / 2 + 90, 2) + Math.pow(w._maxH + 60, 2)) };
+    paint();
+    var ls = w.querySelectorAll('.wm-lbl'), fcv = Math.cos(r) >= 0 ? 1 : -1;
+    for (var i = 0; i < ls.length; i++) {
+      var q = ls[i].getAttribute('data-p').split(','), pt = proj(+q[0], +q[1], +q[2]), fc = +ls[i].getAttribute('data-fc') || 0;
+      ls[i].style.transform = 'translate(' + pt[0].toFixed(1) + 'px,' + pt[1].toFixed(1) + 'px) translate(-50%,-50%)';
+      ls[i].style.display = fc && fc !== fcv ? 'none' : '';   // เลขชั้นของด้านที่หันหลังให้ ไม่ต้องโชว์
+    }
     var rg = document.querySelectorAll('#warehouseMap .wm-ctl input[type=range]'); if (rg.length > 1) { rg[0].value = S.rot; rg[1].value = S.tilt; }
   }
   window.wmView = function (k, v) { v = Number(v); if (k === 'zoom') S.zoom = v / 100; else S[k] = v; fit(); };
@@ -349,15 +467,12 @@
     if (window.ResizeObserver) { S.ro = new ResizeObserver(function () { if (st.clientWidth) { fit(); tip(); } }); S.ro.observe(st); } else window.onresize = function () { fit(); };
     var down = null, moved = false, raf = 0;
     st.addEventListener('pointerdown', function (e) { flyId++; down = { x: e.clientX, y: e.clientY, rot: S.rot, tilt: S.tilt }; moved = false; });
-    window.addEventListener('pointermove', function (e) { if (!down) return; var dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.abs(dx) + Math.abs(dy) > 6) moved = true; if (!moved) return; var r = down.rot + dx * 0.9; r = ((r + 180) % 360 + 360) % 360 - 180; S.rot = r; S.tilt = Math.max(15, Math.min(85, down.tilt - dy * 0.3)); if (!raf) raf = requestAnimationFrame(function () { raf = 0; fit(); }); });
-    window.addEventListener('pointerup', function () { down = null; setTimeout(function () { moved = false; }, 0); });
+    window.addEventListener('pointermove', function (e) { if (!down) return; var dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.abs(dx) + Math.abs(dy) > 6) moved = true; if (!moved) return; var r = down.rot + dx * 0.9; r = ((r + 180) % 360 + 360) % 360 - 180; S.rot = r; S.tilt = Math.max(15, Math.min(85, down.tilt - dy * 0.3)); if (!raf) raf = requestAnimationFrame(function () { raf = 0; moving(); fit(); }); });
+    window.addEventListener('pointerup', function () { if (down) rest(); down = null; setTimeout(function () { moved = false; }, 0); });
     st.addEventListener('click', function (e) {
       if (moved) return;
       var r = e.target.closest && e.target.closest('[data-rack]'); if (r) { wmFocus(r.getAttribute('data-rack')); return; }
-      var g = e.target.closest && e.target.closest('[data-rid]'); if (!g) return;
-      var f = e.target.classList, n = Number(g.getAttribute('data-n')), s0 = Number(g.getAttribute('data-s0')), idx = 0;
-      if (f.contains('t') || f.contains('fr') || f.contains('bk')) idx = Math.max(0, Math.min(n - 1, Math.floor(e.offsetX / CW))); else if (f.contains('rt')) idx = n - 1;
-      wmSlot(g.getAttribute('data-rid') + '-' + g.getAttribute('data-lv') + '-' + (s0 + idx));
+      var code = pickAt(e.clientX, e.clientY); if (code) wmSlot(code);
     });
   }
   window.wmZone = function (z) { S.tgt = null; S.zone = z; S.focus = ''; S.page = 0; render(); };
