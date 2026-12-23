@@ -89,7 +89,7 @@
       '<div class="wm-bar"><div class="wm-search"><i class="fas fa-search"></i><input id="wmQ" type="search" placeholder="ค้นหาสินค้าเพื่อดูว่าอยู่ช่องไหน (ชื่อ / รหัส / Part No.)" value="' + esc(S.q) + '" oninput="wmSearch(this.value)"></div><div class="wm-chips">' + chips + '</div></div>' +
       focusBar +
       '<div class="wm-grid"><div class="wm-stagewrap"><div id="wmStage" class="wm-stage"><div id="wmWorld" class="wm-world"></div></div>' +
-      '<div class="wm-ctl"><label>หมุน <input type="range" min="-180" max="180" value="' + S.rot + '" oninput="wmView(\'rot\',this.value)"></label><label>เอียง <input type="range" min="20" max="80" value="' + S.tilt + '" oninput="wmView(\'tilt\',this.value)"></label><label>ซูม <input type="range" min="40" max="220" value="' + Math.round(S.zoom * 100) + '" oninput="wmView(\'zoom\',this.value)"></label><button class="btn btn-sm btn-outline-secondary" onclick="wmReset()">รีเซ็ตมุมมอง</button></div>' + pager + '</div>' +
+      '<div class="wm-ctl"><label>หมุน <input type="range" min="-180" max="180" value="' + S.rot + '" oninput="wmView(\'rot\',this.value)"></label><label>เอียง <input type="range" min="20" max="80" value="' + S.tilt + '" oninput="wmView(\'tilt\',this.value)"></label><label>ซูม <input type="range" min="40" max="220" value="' + Math.round(S.zoom * 100) + '" oninput="wmView(\'zoom\',this.value)"></label><button class="btn btn-sm btn-outline-secondary" onclick="wmTurn(-90)" title="หมุนซ้าย 90°">⟲ 90°</button><button class="btn btn-sm btn-outline-secondary" onclick="wmTurn(90)" title="หมุนขวา 90°">⟳ 90°</button><button class="btn btn-sm btn-outline-secondary" onclick="wmReset()">รีเซ็ตมุมมอง</button></div>' + pager + '</div>' +
       '<div id="wmSide" class="wm-side"></div></div>';
     drawWorld(); side(); bindDrag();
   }
@@ -162,11 +162,12 @@
     st.style.height = Math.max(360, Math.min(640, 200 + (w._ext.d + w._maxH) * sc * 0.9)) + 'px';
   }
   window.wmView = function (k, v) { v = Number(v); if (k === 'zoom') S.zoom = v / 100; else S[k] = v; fit(); };
+  window.wmTurn = function (d) { S.rot = ((S.rot + d + 180) % 360 + 360) % 360 - 180; var r = document.querySelector('#warehouseMap .wm-ctl input[type=range]'); if (r) r.value = S.rot; fit(); };
   window.wmReset = function () { S.rot = -24; S.tilt = 56; S.zoom = 1; render(); };
   function bindDrag() {
     var st = $('wmStage'); if (!st) return; var down = null, moved = false, raf = 0;
     st.addEventListener('pointerdown', function (e) { down = { x: e.clientX, y: e.clientY, rot: S.rot, tilt: S.tilt }; moved = false; });
-    window.addEventListener('pointermove', function (e) { if (!down) return; var dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.abs(dx) + Math.abs(dy) > 6) moved = true; if (!moved) return; var r = down.rot + dx * 0.4; r = ((r + 180) % 360 + 360) % 360 - 180; S.rot = r; S.tilt = Math.max(15, Math.min(85, down.tilt - dy * 0.3)); if (!raf) raf = requestAnimationFrame(function () { raf = 0; fit(); }); });
+    window.addEventListener('pointermove', function (e) { if (!down) return; var dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.abs(dx) + Math.abs(dy) > 6) moved = true; if (!moved) return; var r = down.rot + dx * 0.9; r = ((r + 180) % 360 + 360) % 360 - 180; S.rot = r; S.tilt = Math.max(15, Math.min(85, down.tilt - dy * 0.3)); if (!raf) raf = requestAnimationFrame(function () { raf = 0; fit(); }); });
     window.addEventListener('pointerup', function () { down = null; setTimeout(function () { moved = false; }, 0); });
     st.addEventListener('click', function (e) {
       if (moved) return;
