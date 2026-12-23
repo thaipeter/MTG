@@ -2676,6 +2676,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
 
             <div class="mobile-nav-group-title">ระบบงาน</div>
             <a onclick="goTo('monthlyOrders'); toggleMobileNav(false)"><i class="fas fa-shopping-cart"></i> Orders</a>
+            <a class="admin-only-element" onclick="goTo('warehouseMap'); toggleMobileNav(false)"><i class="fas fa-cubes"></i> ผังคลัง</a>
             <a onclick="goTo('qrManagement'); toggleMobileNav(false)"><i class="fas fa-qrcode"></i> QR</a>
             <a onclick="goTo('history'); toggleMobileNav(false)"><i class="fas fa-history"></i> Logs</a>
             <a onclick="goTo('receiptPrint'); filterReceiptPrintTable(); toggleMobileNav(false)"><i class="fas fa-file-invoice"></i> พิมพ์ใบเบิก</a>
@@ -5656,6 +5657,9 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
     <script>
         // ★ เพิ่ม: session token helper — เก็บ token ที่ backend ออกให้ตอน login (ไม่ใช่ role)
         // role ที่เก็บใน user_session ยังใช้ได้แค่ "ซ่อน/โชว์ UI" เท่านั้น backend ไม่เชื่อค่านี้อีกต่อไป
+        // Dashboard กับแอปมือถือ (qrstock) อยู่โดเมนเดียวกัน ต้องจำการล็อกอินคนละช่อง ไม่งั้นล็อกอินที่หนึ่งแล้วอีกที่เด้ง
+        const DASH_SESS_KEY = 'sb_dash_session';
+        try { if (!localStorage.getItem(DASH_SESS_KEY) && localStorage.getItem('sb_sess_token') && localStorage.getItem('sb_user_session')) localStorage.setItem(DASH_SESS_KEY, localStorage.getItem('sb_user_session')); } catch (e) {}
         function getSessionToken() { try { return localStorage.getItem('sb_sess_token') || ''; } catch (e) { return ''; } }
         function setSessionToken(t) { try { if (t) localStorage.setItem('sb_sess_token', t); } catch (e) {} }
         function clearSessionToken() { try { localStorage.removeItem('sb_sess_token'); } catch (e) {} }
@@ -5819,10 +5823,12 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                         if (res && res.success === false) {
                             // ★ เพิ่ม: เจอ session หมดอายุจาก backend (sessionExpired: true) ให้เด้งกลับหน้า login
                             // ทันทีทุกจุดในระบบโดยอัตโนมัติ แทนที่จะโชว์แค่ popup error แล้วผู้ใช้งงว่าต้องทำอะไรต่อ
-                            if (res.sessionExpired) {
-                                try { localStorage.removeItem('sb_user_session'); if (typeof clearSessionToken === 'function') clearSessionToken(); } catch (e) {}
+                            // ยังไม่ได้ล็อกอิน (ไม่มี token) = ไม่ใช่เซสชันหมดอายุ ห้ามรีโหลด ไม่งั้นหน้าล็อกอินวนโหลดซ้ำจนพิมพ์ไม่ได้
+                            if (res.sessionExpired && getSessionToken()) {
+                                if (window._sessGone) return; window._sessGone = true;
+                                try { localStorage.removeItem(DASH_SESS_KEY); if (typeof clearSessionToken === 'function') clearSessionToken(); } catch (e) {}
                                 if (typeof Swal !== 'undefined') {
-                                    Swal.fire({ icon: 'info', title: 'เซสชันหมดอายุ', text: 'กรุณาเข้าสู่ระบบใหม่อีกครั้งครับ', confirmButtonText: 'ตกลง' })
+                                    Swal.fire({ icon: 'info', title: 'เซสชันหมดอายุ', text: 'กรุณาเข้าสู่ระบบใหม่อีกครั้งครับ', confirmButtonText: 'ตกลง', allowOutsideClick: false })
                                         .then(() => location.reload());
                                 } else {
                                     location.reload();
@@ -6264,7 +6270,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
             // ★ เก็บ users จริงไว้ก่อน reset allData → เพื่อไม่ให้ dropdown กลายเป็น demo
             const savedUsers = (allData.users && allData.users.length > 0) ? [...allData.users] : [];
 
-            localStorage.removeItem('sb_user_session');
+            localStorage.removeItem(DASH_SESS_KEY);
             clearSessionToken(); // ★ เพิ่ม: ล้าง session token ตอน logout ด้วย ไม่งั้น token เดิมยังใช้ยิง request ได้อยู่
             // ★ เพิ่ม: รีเซ็ต flag/สถานะที่ค้างจากรอบก่อนหน้าทั้งหมด ไม่งั้นถ้ามี auto-refresh หรือ request ค้างอยู่
             // ตอนกดออกจากระบบ (isFetchingData ค้างเป็น true, lastDataSnapshot เทียบกับข้อมูลรอบเก่า) จะทำให้
@@ -6688,14 +6694,14 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
 
             if (!uid) {
                 try {
-                    const sessionStr = localStorage.getItem('sb_user_session');
+                    const sessionStr = localStorage.getItem(DASH_SESS_KEY);
                     if (sessionStr) {
                         const session = JSON.parse(sessionStr);
-                        if (session && session.uid && (Date.now() - session.timestamp < 86400000)) {
+                        if (session && session.uid && getSessionToken() && (Date.now() - session.timestamp < 21600000)) {   // เซิร์ฟเวอร์ให้ token 6 ชม.
                             uid = session.uid;
                             window.__sessU = { name: session.name, role: session.role };
                         } else {
-                            localStorage.removeItem('sb_user_session');
+                            localStorage.removeItem(DASH_SESS_KEY);
                             clearSessionToken(); // ★ เพิ่ม: เซสชันหมดอายุฝั่ง client ก็ล้าง token ทิ้งด้วย
                         }
                     }
@@ -7010,7 +7016,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                         const u = _inventoryData.users.find(x => x.userId === uid);
                         if (u) { currentUserProfile.name = u.name; currentUserProfile.role = u.role; }
                     }
-                    localStorage.setItem('sb_user_session', JSON.stringify({
+                    localStorage.setItem(DASH_SESS_KEY, JSON.stringify({
                         uid: currentUserProfile.uid,
                         name: currentUserProfile.name,
                         role: currentUserProfile.role,
@@ -17594,14 +17600,14 @@ function _doSubmitTransaction(payload, submitBtn, originalText) {
         // ★ การ์ดใบงานรายสัปดาห์ — เรียก Edge Function count-plan (เฉพาะแอดมิน)
         let _stWkData = null, _stWkFilter = 'all';
         function loadStockWeekCard() {
-            const body = document.getElementById('stWkBody'); if (!body) return;
+            const body = document.getElementById('stWkBody'); if (!body || !getSessionToken()) return;
             body.innerHTML = '<div class="text-center py-4" style="color:#8d97a9"><i class="fas fa-spinner fa-spin me-2"></i>กำลังโหลดใบงาน...</div>';
             fetch('https://qgcovpqrrnbcxddpfphh.supabase.co/functions/v1/count-plan', {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ token: getSessionToken() })
             }).then(r => r.json()).then(res => {
                 if (!res || !res.success) {
-                    if (res && res.sessionExpired) { try { localStorage.removeItem('sb_user_session'); clearSessionToken(); } catch (e) {} location.reload(); return; }
+                    if (res && res.sessionExpired) { try { localStorage.removeItem(DASH_SESS_KEY); clearSessionToken(); } catch (e) {} location.reload(); return; }
                     body.innerHTML = '<div class="text-center py-4 text-danger">โหลดใบงานไม่สำเร็จ: ' + escapeHtml(String((res && res.error) || '')) + '</div>'; return;
                 }
                 _stWkData = res; renderStockWeekCard();
@@ -19738,9 +19744,9 @@ function showCatalogResult(category, unit) {
 })();
 </script>
 <link rel="stylesheet" href="warehouse.css?v=875be4bb">
-<link rel="stylesheet" href="flat.css?v=1cc2c4d2">
-<link rel="stylesheet" href="popup.css?v=1cc2c4d2">
+<link rel="stylesheet" href="flat.css?v=b784db6e">
+<link rel="stylesheet" href="popup.css?v=b784db6e">
 <script src="warehouse.js?v=875be4bb"></script>
-<script src="flat.js?v=1cc2c4d2"></script>
+<script src="flat.js?v=b784db6e"></script>
 </body>
 </html>

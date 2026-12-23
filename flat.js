@@ -33,7 +33,7 @@
   function isLoader(o) { return /showLoading/.test(String(o.didOpen || o.willOpen || '')) || (o.showConfirmButton === false && !o.showCancelButton && !o.showDenyButton && !o.timer && (o.allowOutsideClick === false || o.allowEscapeKey === false) && !/<(input|select|textarea|table|button)\b/i.test(String(o.html || ''))); }
   function kind(o) {
     if (isLoader(o)) return 'loader';
-    if (o.didOpen || o.willOpen || o.didRender) return 'native';
+    if (o.didOpen || o.willOpen || o.didRender || o.allowOutsideClick === false) return 'native';   // บังคับให้กดรับทราบก่อน ห้ามแปลงเป็นแถบแจ้ง
     if (o.toast || o.input || o.preConfirm || o.showLoaderOnConfirm || o.imageUrl || o.target || o.footer) return 'native';
     if (o.html && typeof o.html !== 'string') return 'native';
     var h = String(o.html || '');
