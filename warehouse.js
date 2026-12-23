@@ -4,7 +4,7 @@
 (function () {
   var CW = 30, DEP = 54, LH = 66, POST = 4;      // กว้างต่อช่อง, ลึก, สูงต่อชั้น (หน่วยพิกเซลในฉาก)
   var PER_PAGE = 6;                               // จำนวนแล็คที่วาดพร้อมกัน
-  var S = window._wm = { racks: [], loaded: false, zone: 'all', focus: '', q: '', sel: '', rot: -24, tilt: 56, zoom: 1, edit: false, page: 0, occ: {}, legacy: 0, pick: null, built: false, sim: null };
+  var S = window._wm = { racks: [], loaded: false, zone: 'all', focus: '', q: '', sel: '', rot: -24, tilt: 56, zoom: 1, edit: false, page: 0, occ: {}, legacy: 0, pick: null, built: false, sim: null, rpos: {} };
   function O() { return S.sim ? S.sim.occ : S.occ; }
 
   function $(id) { return document.getElementById(id); }
@@ -88,8 +88,8 @@
     body.innerHTML =
       '<div class="wm-bar"><div class="wm-search"><i class="fas fa-search"></i><input id="wmQ" type="search" placeholder="ค้นหาสินค้าเพื่อดูว่าอยู่ช่องไหน (ชื่อ / รหัส / Part No.)" value="' + esc(S.q) + '" oninput="wmSearch(this.value)"></div><div class="wm-chips">' + chips + '</div></div>' +
       focusBar +
-      '<div class="wm-grid"><div class="wm-stagewrap"><div id="wmStage" class="wm-stage"><div id="wmWorld" class="wm-world"></div></div>' +
-      '<div class="wm-ctl"><label>หมุน <input type="range" min="-180" max="180" value="' + S.rot + '" oninput="wmView(\'rot\',this.value)"></label><label>เอียง <input type="range" min="20" max="80" value="' + S.tilt + '" oninput="wmView(\'tilt\',this.value)"></label><label>ซูม <input type="range" min="40" max="220" value="' + Math.round(S.zoom * 100) + '" oninput="wmView(\'zoom\',this.value)"></label><button class="btn btn-sm btn-outline-secondary" onclick="wmTurn(-90)" title="หมุนซ้าย 90°">⟲ 90°</button><button class="btn btn-sm btn-outline-secondary" onclick="wmTurn(90)" title="หมุนขวา 90°">⟳ 90°</button><button class="btn btn-sm btn-outline-secondary" onclick="wmReset()">รีเซ็ตมุมมอง</button></div>' + pager + '</div>' +
+      '<div class="wm-grid"><div class="wm-stagewrap"><div id="wmTip" class="wm-tip" style="display:none"></div><div id="wmStage" class="wm-stage"><div id="wmWorld" class="wm-world"></div></div>' +
+      '<div class="wm-ctl"><label>หมุน <input type="range" min="-180" max="180" value="' + S.rot + '" oninput="wmView(\'rot\',this.value)"></label><label>เอียง <input type="range" min="15" max="85" value="' + S.tilt + '" oninput="wmView(\'tilt\',this.value)"></label><label>ซูม <input type="range" min="40" max="220" value="' + Math.round(S.zoom * 100) + '" oninput="wmView(\'zoom\',this.value)"></label><button class="btn btn-sm btn-outline-secondary" onclick="wmTurn(-90)" title="หมุนซ้าย 90°">⟲ 90°</button><button class="btn btn-sm btn-outline-secondary" onclick="wmTurn(90)" title="หมุนขวา 90°">⟳ 90°</button><button class="btn btn-sm btn-outline-secondary" onclick="wmReset()">รีเซ็ตมุมมอง</button></div>' + pager + '</div>' +
       '<div id="wmSide" class="wm-side"></div></div>';
     drawWorld(); side(); bindDrag();
   }
@@ -122,44 +122,86 @@
     [[0, 0], [W - POST, 0], [0, DEP - POST], [W - POST, DEP - POST]].forEach(function (p) { h += cube(p[0], p[1], 0, POST, POST, H + 8, 'post'); });
     for (var lv = 1; lv <= r.levels; lv++) {
       var z = (lv - 1) * LH;
-      h += cube(0, 0, z, W, DEP, 3, 'shelf');
+      h += cube(0, 0, z, W, DEP, 3, 'shelf', 'data-rid="' + r.id + '" data-lv="' + lv + '" data-s0="1" data-n="' + r.slots + '"');
+      // รวมช่องที่ติดกันและหน้าตาเหมือนกันเป็นก้อนเดียว (ลดจำนวนชิ้นส่วน 3 มิติ → ลื่นขึ้นมาก)
+      var run = null;
+      var flush = function () {
+        if (!run) return;
+        h += cube((run.s0 - 1) * CW + 3, 6, z + 3, run.n * CW - 6, DEP - 12, run.hh, run.cls, 'data-rid="' + r.id + '" data-lv="' + lv + '" data-s0="' + run.s0 + '" data-n="' + run.n + '"', run.ex);
+        run = null;
+      };
       for (var sl = 1; sl <= r.slots; sl++) {
-        var code = r.id + '-' + lv + '-' + sl, st = slotState(code, hits), n = (O()[code] || []).length, x = (sl - 1) * CW + 2;
-        var cls = 'pad' + (S.sel === code ? ' sel' : '');
-        h += '<div class="wm-c ' + cls + '" data-slot="' + code + '" style="transform:translate3d(' + x + 'px,3px,' + (z + 3.5) + 'px);width:' + (CW - 4) + 'px;height:' + (DEP - 6) + 'px"><i class="f t" style="width:100%;height:100%;transform:translateZ(0)"></i></div>';
-        if (n) {
-          var bi = S.sim ? S.sim.slotBlock[code] : -1, dim = S.sim && S.sim.hi != null && S.sim.hi !== bi;
-          h += cube(x + 1, 6, z + 3, CW - 6, DEP - 12, Math.min(LH - 14, 16 + Math.min(n, 4) * 10), 'box ' + (S.sim ? 'cat' : st) + (st === 'hit' && S.sim ? ' hit' : '') + (dim ? ' dim' : '') + (S.sel === code ? ' sel' : ''), 'data-slot="' + code + '"', S.sim ? shades(S.sim.blocks[bi].color) : '');
-        }
+        var code = r.id + '-' + lv + '-' + sl, arr = O()[code], n = arr ? arr.length : 0;
+        if (!n) { flush(); continue; }
+        var st = slotState(code, hits), bi = S.sim ? S.sim.slotBlock[code] : -1, dim = S.sim && S.sim.hi != null && S.sim.hi !== bi;
+        var cls = 'box ' + (S.sim ? 'cat' : st) + (st === 'hit' && S.sim ? ' hit' : '') + (dim ? ' dim' : '');
+        var ex = S.sim ? shades(S.sim.blocks[bi].color) : '', hh = Math.min(LH - 14, 16 + Math.min(n, 4) * 10);
+        if (run && run.cls === cls && run.ex === ex && run.hh === hh) { run.n++; continue; }
+        flush(); run = { s0: sl, n: 1, cls: cls, ex: ex, hh: hh };
       }
-      // ป้ายเลขชั้น
-      h += '<div class="wm-lbl lv" style="" data-t="translate3d(-14px,' + (DEP / 2) + 'px,' + (z + 18) + 'px)">' + lv + '</div>';
+      flush();
+      h += '<div class="wm-lbl lv" data-t="translate3d(-14px,' + (DEP / 2) + 'px,' + (z + 18) + 'px)">' + lv + '</div>';
     }
     h += '<div class="wm-lbl rk" data-rack="' + r.id + '" data-t="translate3d(' + (W / 2) + 'px,' + (DEP / 2) + 'px,' + (H + 26) + 'px)" title="กดเพื่อดูเฉพาะแล็คนี้">' + esc(r.name) + '</div>';
     return h + '</div>';
   }
+  function showSel() {
+    var old = $('wmSel'); if (old) old.parentNode.removeChild(old);
+    var og = document.querySelector('#wmWorld .wm-origin'); if (!og || !S.sel) return;
+    var m = S.sel.match(TOKEN), pos = m && S.rpos[m[1]]; if (!pos) return;
+    var lv = Number(m[2]), sl = Number(m[3]), z = (lv - 1) * LH;
+    var d = document.createElement('div'); d.id = 'wmSel'; d.className = 'wm-rack'; d.style.transform = 'translate3d(' + pos[0] + 'px,' + pos[1] + 'px,0)';
+    d.innerHTML = cube((sl - 1) * CW + 1, 2, z + 3, CW - 2, DEP - 4, LH - 8, 'selbox');
+    og.appendChild(d);
+  }
+  function tip() {
+    var t = $('wmTip'); if (!t) return;
+    if (!S.sel) { t.style.display = 'none'; return; }
+    var arr = O()[S.sel] || [], sm = S.sim;
+    var cat = sm && sm.slotBlock[S.sel] != null ? sm.blocks[sm.slotBlock[S.sel]] : null;
+    t.style.display = 'block';
+    // วางกล่องข้อมูลฝั่งตรงข้ามกับช่องที่เลือก จะได้ไม่บังกัน
+    var sf = document.querySelector('#wmSel .f'), sr = $('wmStage').getBoundingClientRect(), right = false;
+    if (sf) { var q = sf.getBoundingClientRect(); right = (q.left + q.right) / 2 < sr.left + sr.width / 2; }
+    t.style.left = right ? 'auto' : '10px'; t.style.right = right ? '10px' : 'auto';
+    t.innerHTML = '<div class="d-flex justify-content-between align-items-start"><div><div class="fw-bold">' + esc(pretty(S.sel)) + '</div>' + (cat ? '<div class="small" style="color:' + cat.color + '">หมวด ' + esc(cat.cat) + '</div>' : '') + '</div><button class="btn btn-sm btn-outline-secondary py-0" onclick="wmClear()">✕</button></div>' +
+      (arr.length ? arr.map(function (it) { return '<div class="wm-tipit"><div class="fw-semibold">' + esc(it.name) + '</div><div class="small text-muted">' + esc(it.code) + ' · คงเหลือ ' + esc(typeof formatNumber === 'function' ? formatNumber(it.stock) : it.stock) + ' ' + esc(it.unit || '') + '</div></div>'; }).join('') : '<div class="small text-muted mt-1">ช่องว่าง</div>');
+  }
   function drawWorld() {
     var world = $('wmWorld'); if (!world) return;
     var list = visibleRacks(), pageList = S.focus ? list : list.slice(S.page * PER_PAGE, (S.page + 1) * PER_PAGE);
-    var AISLE = 120, ROWGAP = 260, y = 0, pos = [], ext = { w: 0, d: 0 }, lastZone = null;
+    S.rpos = {}; var AISLE = 120, ROWGAP = 260, y = 0, pos = [], ext = { w: 0, d: 0 }, lastZone = null;
     pageList.forEach(function (r) {
       var z = r.zone || ''; if (lastZone !== null) y += DEP + (z === lastZone ? AISLE : ROWGAP); lastZone = z;
-      pos.push([r, 0, y]); ext.w = Math.max(ext.w, r.slots * CW); ext.d = y + DEP;
+      pos.push([r, 0, y]); S.rpos[r.id] = [0, y]; ext.w = Math.max(ext.w, r.slots * CW); ext.d = y + DEP;
     });
     var h = '<div class="wm-floor" style="width:' + (ext.w + 160) + 'px;height:' + (ext.d + 160) + 'px;transform:translate3d(-80px,-80px,-1px)"></div>';
     pos.forEach(function (p) { h += rackHtml(p[0], p[1], p[2]); });
     world.innerHTML = '<div class="wm-origin" style="transform:translate(' + (-ext.w / 2) + 'px,' + (-ext.d / 2) + 'px)">' + h + '</div>';
     world._ext = ext; world._maxH = Math.max.apply(null, pageList.map(function (r) { return r.levels * LH; }).concat([LH]));
-    fit();
+    fit(); showSel(); tip();
   }
   function fit() {
     var st = $('wmStage'), w = $('wmWorld'); if (!st || !w || !w._ext) return;
-    var sw = st.clientWidth || 800, need = (w._ext.w + 240) * (1 + Math.abs(Math.sin(S.rot * Math.PI / 180)) * 0.5);
-    var sc = Math.min(1.6, sw / need) * S.zoom;
+    var sw = st.clientWidth || 800, sh = st.clientHeight || 520, r = S.rot * Math.PI / 180, t = S.tilt * Math.PI / 180;
+    var hw = w._ext.w / 2 + 22, hd = w._ext.d / 2 + 6, hz = w._maxH + 44, P = 1900, pts = [];
+    [-hw, hw].forEach(function (x) { [-hd, hd].forEach(function (y) { [0, hz].forEach(function (z) {
+      var x1 = x * Math.cos(r) - y * Math.sin(r), y1 = x * Math.sin(r) + y * Math.cos(r);
+      // f = อัตราขยายจากระยะใกล้-ไกล (perspective) ต้องคิดด้วย ไม่งั้นด้านใกล้ล้นกรอบ
+      pts.push([x1, y1 * Math.cos(t) - z * Math.sin(t), P / (P - (y1 * Math.sin(t) + z * Math.cos(t)))]);
+    }); }); });
+    var sc = 1, tx = 0, ty = 0;
+    for (var n = 0; n < 12; n++) {
+      var x0 = 1e9, x9 = -1e9, y0 = 1e9, y9 = -1e9;
+      pts.forEach(function (q) { var X = (q[0] * sc + tx) * q[2], Y = (q[1] * sc + ty) * q[2]; x0 = Math.min(x0, X); x9 = Math.max(x9, X); y0 = Math.min(y0, Y); y9 = Math.max(y9, Y); });
+      var k = Math.min(sw * 0.95 / (x9 - x0), sh * 0.94 / (y9 - y0));
+      sc *= k; tx = (tx - (x0 + x9) / 2) * k; ty = (ty - (y0 + y9) / 2) * k;
+    }
+    sc *= S.zoom; tx *= S.zoom; ty *= S.zoom;
     var ls = w.querySelectorAll('.wm-lbl'), bb = ' rotateZ(' + (-S.rot) + 'deg) rotateX(' + (-S.tilt) + 'deg) translate(-50%,-50%)';
     for (var i = 0; i < ls.length; i++) ls[i].style.transform = ls[i].getAttribute('data-t') + bb;
-    w.style.transform = 'scale(' + sc.toFixed(3) + ') rotateX(' + S.tilt + 'deg) rotateZ(' + S.rot + 'deg)';
-    st.style.height = Math.max(360, Math.min(640, 200 + (w._ext.d + w._maxH) * sc * 0.9)) + 'px';
+    w.style.transform = 'translate(' + tx.toFixed(1) + 'px,' + ty.toFixed(1) + 'px) scale(' + sc.toFixed(3) + ') rotateX(' + S.tilt + 'deg) rotateZ(' + S.rot + 'deg)';
+    var rg = document.querySelectorAll('#warehouseMap .wm-ctl input[type=range]'); if (rg.length > 1) { rg[0].value = S.rot; rg[1].value = S.tilt; }
   }
   window.wmView = function (k, v) { v = Number(v); if (k === 'zoom') S.zoom = v / 100; else S[k] = v; fit(); };
   window.wmTurn = function (d) { S.rot = ((S.rot + d + 180) % 360 + 360) % 360 - 180; var r = document.querySelector('#warehouseMap .wm-ctl input[type=range]'); if (r) r.value = S.rot; fit(); };
@@ -172,7 +214,10 @@
     st.addEventListener('click', function (e) {
       if (moved) return;
       var r = e.target.closest && e.target.closest('[data-rack]'); if (r) { wmFocus(r.getAttribute('data-rack')); return; }
-      var t = e.target.closest && e.target.closest('[data-slot]'); if (t) wmSlot(t.getAttribute('data-slot'));
+      var g = e.target.closest && e.target.closest('[data-rid]'); if (!g) return;
+      var f = e.target.classList, n = Number(g.getAttribute('data-n')), s0 = Number(g.getAttribute('data-s0')), idx = 0;
+      if (f.contains('t') || f.contains('fr') || f.contains('bk')) idx = Math.max(0, Math.min(n - 1, Math.floor(e.offsetX / CW))); else if (f.contains('rt')) idx = n - 1;
+      wmSlot(g.getAttribute('data-rid') + '-' + g.getAttribute('data-lv') + '-' + (s0 + idx));
     });
   }
   window.wmZone = function (z) { S.zone = z; S.focus = ''; S.page = 0; render(); };
@@ -184,7 +229,7 @@
   function pretty(code) { var m = code.match(TOKEN); if (!m) return code; var r = rackById(m[1]); return (r ? r.name : 'แล็ค ' + m[1]) + ' · ชั้น ' + m[2] + ' · ช่อง ' + m[3]; }
   window.wmSlot = function (code) {
     if (S.pick) { var it = S.pick; S.pick = null; place(it, code); return; }
-    S.sel = code; drawWorld(); side();
+    S.sel = code; showSel(); tip(); side();
   };
   function side() {
     var el = $('wmSide'); if (!el) return;
@@ -207,7 +252,7 @@
       '<hr><div class="fw-bold small mb-1">วางสินค้าเข้าช่องนี้</div>' + pickBox(S.sel) + '</div>';
     bindPick();
   };
-  window.wmClear = function () { S.sel = ''; drawWorld(); side(); };
+  window.wmClear = function () { S.sel = ''; showSel(); tip(); side(); };
   window.wmJump = function (code) { var m = code.match(TOKEN); if (m && !S.focus) { S.focus = m[1]; } S.sel = code; render(); };
 
   // ช่องค้นหาสินค้าเพื่อวาง
