@@ -2640,6 +2640,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
 
                 <li class="sidebar-group-title">เอกสาร & ตรวจสอบ</li>
                 <li><a onclick="goTo('monthlyOrders')" title="จัดการใบสั่งซื้อค้าง"><i class="fas fa-shopping-cart"></i> <span>ใบสั่งซื้อ (Orders)</span></a></li>
+                <li class="admin-only-element"><a onclick="goTo('warehouseMap')" title="ผังคลัง 3 มิติ — กำหนดตำแหน่งจัดเก็บ"><i class="fas fa-cubes"></i> <span>ผังคลัง</span></a></li>
                 <li><a onclick="goTo('qrManagement')" title="จัดการคิวอาร์โค้ด"><i class="fas fa-qrcode"></i> <span>จัดการ QR Code</span></a></li>
                 <li><a onclick="goTo('history')" title="ประวัติการทำรายการ (Logs)"><i class="fas fa-history"></i> <span>ประวัติ Logs</span></a></li>
                 <li id="menu-archive-sidebar" class="admin-only-element"><a onclick="goTo('archiveMgmt')" title="คลังเอกสารเก่า (Archive)"><i class="fas fa-archive"></i> <span>คลังเอกสารเก่า</span></a></li>
@@ -2714,9 +2715,10 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                             </ul>
                         </div>
                         <div class="topnav-group">
-                            <a class="dropdown-toggle tn-home" onclick="goHomeFromNav(event,'monthlyOrders')" data-group-sections="monthlyOrders,qrManagement,history,receiptPrint,replacementSlip,archiveMgmt"><i class="fas fa-shopping-cart"></i> <span>เอกสาร & ตรวจสอบ</span><span class="tn-home-caret" onclick="toggleTopnavDropdown(this.parentElement, event)" title="เมนูย่อย">▾</span></a>
+                            <a class="dropdown-toggle tn-home" onclick="goHomeFromNav(event,'monthlyOrders')" data-group-sections="monthlyOrders,warehouseMap,qrManagement,history,receiptPrint,replacementSlip,archiveMgmt"><i class="fas fa-shopping-cart"></i> <span>เอกสาร & ตรวจสอบ</span><span class="tn-home-caret" onclick="toggleTopnavDropdown(this.parentElement, event)" title="เมนูย่อย">▾</span></a>
                             <ul class="topnav-dropdown-menu">
                                 <li class="dropdown-item" onclick="goTo('monthlyOrders')"><i class="fas fa-shopping-cart"></i> ใบสั่งซื้อ (Orders)</li>
+                                <li class="dropdown-item admin-only-element" onclick="goTo('warehouseMap')"><i class="fas fa-cubes"></i> ผังคลัง 3 มิติ</li>
                                 <li class="dropdown-item" onclick="goTo('qrManagement')"><i class="fas fa-qrcode"></i> จัดการ QR Code</li>
                                 <li class="dropdown-item" onclick="goTo('history')"><i class="fas fa-history"></i> ประวัติ Logs</li>
                                 <li class="dropdown-item" onclick="goTo('receiptPrint'); filterReceiptPrintTable();"><i class="fas fa-file-invoice"></i> พิมพ์ใบเบิก (หลักฐาน)</li>
@@ -3547,6 +3549,8 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                     <div class="table-container p-3"><div id="brBody"></div></div>
                     <div id="brFoot" class="d-flex flex-wrap gap-2 align-items-center justify-content-end py-3" style="position:sticky;bottom:0;z-index:5"></div>
                 </div>
+
+                <div id="warehouseMap" class="section-view"></div>
 
                 <div id="qrManagement" class="section-view">
                     <div class="table-container p-0 overflow-hidden bg-white">
@@ -5663,7 +5667,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
         const GAS_URL = "https://qgcovpqrrnbcxddpfphh.supabase.co/functions/v1/api";
         const _PART_REQ_FNS = ['webSubmitPartRequest', 'webGetMyPartRequests', 'webListPartRequests', 'webUpdatePartRequest'];
         const _STOCK_API_FNS = ['webApiKeyList', 'webApiKeyCreate', 'webApiKeyRevoke'];
-        const _NOTES_FNS = ['webNotesList', 'webNotesAdd', 'webNotesUpdate', 'webNotesDelete', 'webNotesSetPhoto', 'webNotesDeletePhoto', 'webNotesClearDone', 'webNotesMarkImported', 'webNotesSetThumb', 'webFileImportCheck', 'webFileImportRecord', 'webFileImportList'];
+        const _NOTES_FNS = ['webNotesList', 'webNotesAdd', 'webNotesUpdate', 'webNotesDelete', 'webNotesSetPhoto', 'webNotesDeletePhoto', 'webNotesClearDone', 'webNotesMarkImported', 'webNotesSetThumb', 'webFileImportCheck', 'webFileImportRecord', 'webFileImportList', 'webRackList', 'webRackSave', 'webRackDelete'];
         function _gasUrlFor(fn, base) { if (_NOTES_FNS.indexOf(fn) !== -1) return String(base).replace(/\/api$/, '/notes-api'); return _PART_REQ_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/part-request') : (_STOCK_API_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/stock-api') : base); }
 
         const isGAS = (typeof google !== 'undefined' && google.script && google.script.run && typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:');
@@ -5757,7 +5761,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                 // (เรียกซ้ำกี่ครั้งก็ไม่เปลี่ยนข้อมูล) จึงข้ามระบบกันซ้ำไปเลย ฝั่ง backend จะไม่เสียเวลา
                 // stringify/cache ข้อมูลก้อนใหญ่โดยไม่จำเป็น — ผลคือคำสั่งอ่านข้อมูลไม่ช้าขึ้นแม้แต่นิดเดียว
                 const READ_ONLY_FNS = [
-                    'getInventoryData', 'webNotesList', 'webFileImportCheck', 'webFileImportList', 'webGetStockLevels', 'getLoginUsers', 'webGetNotes',
+                    'getInventoryData', 'webNotesList', 'webFileImportCheck', 'webFileImportList', 'webRackList', 'webGetStockLevels', 'getLoginUsers', 'webGetNotes',
                     'getUserHistory', 'webGetNextCode', 'webGetStockTakeProgress', 'webGetStockTakeReport',
                     'webGetStockTakeDiffs', 'webGetItemRecentWithdraws', 'webGetMyRetroWithdraws',
                     'webGetMyPendingRetroWithdraws', 'webGetPendingWebRequests', 'webGetMyPendingRequests',
@@ -6033,7 +6037,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
 
         function restoreLastSection() {
             const targetSec = sessionStorage.getItem('last_section') || 'dashboard';
-            const ADMIN_ONLY_SECTIONS = ['settings', 'archive'];
+            const ADMIN_ONLY_SECTIONS = ['settings', 'archive', 'warehouseMap'];
             const isAllowed = (ADMIN_ONLY_SECTIONS.indexOf(targetSec) === -1) || (currentUserProfile.role === 'admin');
             // ★ แก้บั๊ก: เดิม goTo(targetSec) ตรงๆ ทำให้ถ้าแท็บล่าสุดก่อนรีเฟรชคือ "ตั้งค่า/คลังเก็บ" (PROTECTED_SECTIONS)
             // ป๊อปอัพยืนยันรหัสผ่านจะเด้งขึ้นมาทันทีตั้งแต่หน้าโหลดเสร็จ โดยที่ผู้ใช้ยังไม่ได้กดอะไรเองในรอบนี้เลย
@@ -6366,7 +6370,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
             try {
                 if (window.__lowStockOnly) { window.__lowStockOnly = false; try { ['itemsTable', 'toolsTable'].forEach(t => filterTable(t)); updateLowStockChip(); } catch (e) {} }
                 try { sessionStorage.setItem('last_section', sectionId); } catch(e) {}
-                const ADMIN_ONLY_SECTIONS = ['settings', 'archive'];
+                const ADMIN_ONLY_SECTIONS = ['settings', 'archive', 'warehouseMap'];
                 if (ADMIN_ONLY_SECTIONS.indexOf(sectionId) !== -1 && currentUserProfile.role !== 'admin') {
                     Swal.fire({icon: 'error', title: 'ปฏิเสธการเข้าถึง', text: 'สิทธิ์การใช้งานไม่เพียงพอ! (เฉพาะ Admin เท่านั้น)'});
                     return;
@@ -6506,6 +6510,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                         if(typeof stockApiLoadKeys === 'function') stockApiLoadKeys();
                     }
                     if(sectionId === 'notes' && typeof loadNotes === 'function') loadNotes();
+                    if(sectionId === 'warehouseMap' && typeof wmOpen === 'function') wmOpen();
                     if(sectionId === 'takenMarks' && typeof loadTakenMarks === 'function') loadTakenMarks();
                     if(sectionId === 'stockTakeMgmt' && typeof loadStockTakeMgmt === 'function') loadStockTakeMgmt();
                     if(sectionId === 'replacementSlip' && typeof initReplacementSlipForm === 'function') initReplacementSlipForm();
@@ -19730,7 +19735,9 @@ function showCatalogResult(category, unit) {
   sync();
 })();
 </script>
+<link rel="stylesheet" href="warehouse.css">
 <link rel="stylesheet" href="flat.css">
+<script src="warehouse.js"></script>
 <script src="flat.js"></script>
 </body>
 </html>
