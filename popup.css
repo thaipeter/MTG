@@ -1,0 +1,79 @@
+/* หน้าตาป๊อปอัพมาตรฐาน ใช้ร่วมกันทั้ง SweetAlert และ Bootstrap modal (คู่กับ flat.js) */
+:root{--pp-bg:#181c26;--pp-bar:#12151d;--pp-line:#2f3646;--pp-text:#eef1f6;--pp-dim:#a9b3c4;--pp-main:#e8a020;--pp-main-tx:#1a1200;--pp-del:#dc2626;--pp-r:12px}
+html.flat{--pp-bg:#1E293B;--pp-bar:#172033;--pp-line:#334155;--pp-text:#F8FAFC;--pp-dim:#b3c0d3;--pp-main:#2563eb;--pp-main-tx:#fff}
+
+/* ---------- แผงด้านขวา ---------- */
+@media screen{
+  html body .modal{overflow:hidden!important}
+  html body .modal .modal-dialog{position:fixed!important;inset:0 0 0 auto!important;margin:0!important;width:min(560px,100vw)!important;max-width:none!important;height:100%!important;min-height:0!important;display:flex;align-items:stretch!important;transform:none}
+  html body .modal .modal-dialog.modal-lg{width:min(760px,100vw)!important}
+  html body .modal .modal-dialog.modal-xl{width:min(960px,100vw)!important}
+  html body .modal.fade .modal-dialog{transform:translateX(32px)!important;transition:transform .2s ease-out!important}
+  html body .modal.show .modal-dialog{transform:none!important}
+  html body .modal .modal-content{width:100%;height:100%!important;max-height:none!important;display:flex;flex-direction:column;overflow:hidden;border:0!important;border-left:1px solid var(--pp-line)!important;border-radius:0!important;background:var(--pp-bg)!important;box-shadow:-10px 0 30px rgba(0,0,0,.35)!important}
+  html body .modal .modal-content>form{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+  html body .modal .modal-body{flex:1 1 auto;min-height:0;max-height:none!important;overflow-y:auto!important;background:transparent!important;padding:18px 24px}
+  html body .modal .modal-body.p-0{padding:0!important}
+  html body .modal .modal-header{flex:0 0 auto;padding:16px 24px!important;background:var(--pp-bar)!important;border:0!important;border-bottom:1px solid var(--pp-line)!important;border-radius:0!important;align-items:center}
+  html body .modal .modal-header::before,html body .modal .modal-header::after{display:none!important}
+  html body .modal .modal-header .modal-title,html body .modal .modal-header .modal-title *{color:var(--pp-text)!important}
+  html body .modal .modal-header .modal-title{font-size:1.15rem!important;font-weight:700!important;letter-spacing:0!important}
+  html body .modal .modal-header .modal-title i{color:var(--pp-main)!important}
+  html body .modal .modal-header .btn-close{opacity:.75;margin:0 0 0 auto;padding:10px}
+  html body .modal .modal-footer{flex:0 0 auto;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin:0;padding:14px 24px!important;background:var(--pp-bar)!important;border:0!important;border-top:1px solid var(--pp-line)!important;border-radius:0!important}
+  html body .modal .modal-footer>*{margin:0!important}
+  html body .modal-backdrop.show{opacity:.5!important;background:#000!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+}
+/* ---------- ปุ่มท้าย: แบบเดียวทุกที่ ---------- */
+html body .modal .modal-footer .pp-no,html body .modal .modal-footer .pp-yes,html body .modal .modal-footer .pp-del,
+html body .swal2-popup.pp button.swal2-confirm,html body .swal2-popup.pp button.swal2-cancel,html body .swal2-popup.pp button.swal2-deny{
+  width:auto!important;flex:0 0 auto!important;min-width:104px;min-height:42px;margin:0!important;padding:8px 20px!important;border-radius:8px!important;font-size:.95rem!important;font-weight:600!important;line-height:1.4!important;letter-spacing:0!important;box-shadow:none!important;transform:none!important;border:1px solid transparent!important;background-image:none!important;opacity:1}
+html body .modal .modal-footer .pp-yes,html body .modal .modal-footer .pp-yes *,html body .swal2-popup.pp button.swal2-confirm,html body .swal2-popup.pp button.swal2-confirm *{color:var(--pp-main-tx)!important}
+html body .modal .modal-footer .pp-yes,html body .swal2-popup.pp button.swal2-confirm{background-color:var(--pp-main)!important}
+html body .modal .modal-footer .pp-no,html body .modal .modal-footer .pp-no *,html body .swal2-popup.pp button.swal2-cancel,html body .swal2-popup.pp button.swal2-deny{color:var(--pp-text)!important}
+html body .modal .modal-footer .pp-no,html body .swal2-popup.pp button.swal2-cancel,html body .swal2-popup.pp button.swal2-deny{background-color:transparent!important;border-color:#64748b!important}
+html body .modal .modal-footer .pp-del,html body .swal2-popup.pp.pp-danger button.swal2-confirm{background-color:var(--pp-del)!important}
+html body .modal .modal-footer .pp-del,html body .modal .modal-footer .pp-del *,html body .swal2-popup.pp.pp-danger button.swal2-confirm,html body .swal2-popup.pp.pp-danger button.swal2-confirm *{color:#fff!important}
+html body .modal .modal-footer button:hover,html body .swal2-popup.pp .swal2-actions button:hover{filter:brightness(1.12)}
+html body .modal .modal-footer button:focus-visible,html body .swal2-popup.pp button:focus-visible{outline:3px solid #7dd3fc!important;outline-offset:2px}
+html body .modal .modal-footer button:disabled{opacity:.5}
+
+/* ---------- SweetAlert ---------- */
+html body .swal2-popup.pp{background:var(--pp-bg)!important;color:var(--pp-text)!important;border:1px solid var(--pp-line)!important;border-radius:var(--pp-r)!important;box-shadow:0 20px 50px rgba(0,0,0,.45)!important;padding:0!important}
+html body .swal2-popup.pp .swal2-title{color:var(--pp-text)!important;font-size:1.15rem!important;font-weight:700!important;line-height:1.45!important;letter-spacing:0!important}
+html body .swal2-popup.pp .swal2-html-container{color:var(--pp-dim)!important;font-size:.95rem!important;line-height:1.6!important}
+html body .swal2-popup.pp label,html body .swal2-popup.pp .swal2-input-label{color:var(--pp-dim)!important;font-size:.9rem}
+html body .swal2-popup.pp .swal2-input,html body .swal2-popup.pp .swal2-textarea,html body .swal2-popup.pp .swal2-select{background:var(--pp-bar)!important;border:1px solid #475569!important;border-radius:8px!important;color:var(--pp-text)!important;font-size:1rem!important;box-shadow:none!important}
+html body .swal2-popup.pp .swal2-input:focus,html body .swal2-popup.pp .swal2-textarea:focus,html body .swal2-popup.pp .swal2-select:focus{border-color:var(--pp-main)!important}
+html body .swal2-popup.pp .swal2-close{color:var(--pp-dim)!important;font-size:1.9rem;box-shadow:none!important}
+html body .swal2-container.pp-center,html body .swal2-container.pp-side{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html body .swal2-container.pp-center.swal2-backdrop-show,html body .swal2-container.pp-side.swal2-backdrop-show{background:rgba(0,0,0,.5)!important}
+html body .swal2-container{z-index:2500}
+/* กลางจอ */
+html body .pp-center .swal2-popup .swal2-icon{margin:22px auto 0!important;width:3.4em;height:3.4em;font-size:.8rem}
+html body .pp-center .swal2-popup .swal2-icon .swal2-icon-content{font-size:2.3em}
+html body .pp-center .swal2-popup .swal2-title{padding:18px 24px 0!important}
+html body .pp-center .swal2-popup .swal2-html-container{margin:0!important;padding:8px 24px 0!important}
+html body .pp-center .swal2-popup .swal2-input,html body .pp-center .swal2-popup .swal2-textarea,html body .pp-center .swal2-popup .swal2-select{margin:14px 24px 0!important;width:auto}
+html body .pp-center .swal2-popup .swal2-actions{margin:20px 0 0!important;padding:14px 24px!important;width:100%;box-sizing:border-box;justify-content:flex-end;gap:10px!important;border-top:1px solid var(--pp-line);background:var(--pp-bar);border-radius:0 0 var(--pp-r) var(--pp-r)}
+html body .pp-center .swal2-popup.pp-load .swal2-actions{background:none;border:0;justify-content:center;margin:0!important;padding:14px 0 24px!important}
+/* แผงขวา */
+html body .swal2-container.pp-side{display:flex!important;justify-content:flex-end!important;align-items:stretch!important;padding:0!important}
+html body .pp-side .swal2-popup{width:min(560px,100vw)!important;max-width:100vw;height:100%;max-height:100%;margin:0!important;border:0!important;border-left:1px solid var(--pp-line)!important;border-radius:0!important;box-shadow:-10px 0 30px rgba(0,0,0,.35)!important;display:flex!important;flex-direction:column;overflow:hidden!important;animation:ppIn .2s ease-out}
+html body .pp-side .swal2-popup>*{flex:0 0 auto}
+html body .pp-side .swal2-popup .swal2-title{order:-2;text-align:left;justify-content:flex-start;margin:0;padding:16px 60px 16px 24px!important;background:var(--pp-bar);border-bottom:1px solid var(--pp-line)}
+html body .pp-side .swal2-popup .swal2-close{position:absolute;top:10px;right:12px;margin:0;z-index:2}
+html body .pp-side .swal2-popup .swal2-icon{display:none!important}
+html body .pp-side .swal2-popup .swal2-html-container{flex:1 1 auto;min-height:0;overflow:auto!important;max-height:none!important;text-align:left;margin:0!important;padding:18px 24px!important}
+html body .pp-side .swal2-popup .swal2-html-container .swal2-input,html body .pp-side .swal2-popup .swal2-html-container .swal2-textarea,html body .pp-side .swal2-popup .swal2-html-container .swal2-select{display:block;width:100%;margin:6px 0 14px!important;box-sizing:border-box}
+html body .pp-side .swal2-popup .swal2-actions{margin:auto 0 0!important;padding:14px 24px!important;width:100%;box-sizing:border-box;justify-content:flex-end;gap:10px!important;background:var(--pp-bar);border-top:1px solid var(--pp-line)}
+@keyframes ppIn{from{opacity:0;transform:translateX(32px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){html body .pp-side .swal2-popup{animation:none}html body .modal.fade .modal-dialog{transition:none!important}}
+@media (max-width:480px){html body .modal .modal-footer .pp-yes,html body .modal .modal-footer .pp-no,html body .swal2-popup.pp .swal2-actions button{flex:1 1 0!important}}
+@media print{.flat-msg{display:none}}
+/* ลำดับปุ่มท้าย: ลบ/ปิด อยู่ซ้าย ปุ่มหลักอยู่ขวาสุด */
+html body .modal .modal-footer .pp-del{order:0}html body .modal .modal-footer .pp-no{order:1}html body .modal .modal-footer .pp-yes{order:2}
+html body #slipReceiptModal .modal-footer{justify-content:flex-end!important}
+/* ปุ่ม/แถบสีทอง: ตัวหนังสือต้องเข้มถึงจะอ่านออก */
+html body .btn.btn-warning,html body .btn.btn-warning *,html:not(.flat) body .btn.btn-theme,html:not(.flat) body .btn.btn-theme *{color:#1a1200!important}
+html body .modal .card-header.bg-primary,html body .modal .card-header.bg-primary *{color:#1a1200!important}

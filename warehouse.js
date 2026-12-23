@@ -663,9 +663,11 @@
   };
   function sortOf(id) { var r = rackById(id); return r ? (r.sort || 0) : 0; }
   window.wmDelRack = function (id) {
-    if (!window.confirm('ลบแล็ค ' + id + ' ? (ลบได้เมื่อไม่มีสินค้าวางอยู่)')) return;
-    call('webRackDelete', [id]).then(function (r) { if (!r || !r.success) { alertBox(esc((r && r.error) || 'ลบไม่สำเร็จ'), 'danger'); return; } alertBox('ลบแล็ค ' + esc(id) + ' แล้ว', 'success'); load(function () { index(); renderEdit(); }); }).catch(function (e) { alertBox(esc(e.message || e), 'danger'); });
+    Swal.fire({ icon: 'warning', title: 'ลบแล็ค ' + id + '?', text: 'ลบได้เมื่อไม่มีสินค้าวางอยู่', showCancelButton: true, confirmButtonText: 'ลบแล็ค', cancelButtonText: 'ยกเลิก' }).then(function (a) { if (a.isConfirmed) delRack(id); });
   };
+  function delRack(id) {
+    call('webRackDelete', [id]).then(function (r) { if (!r || !r.success) { alertBox(esc((r && r.error) || 'ลบไม่สำเร็จ'), 'danger'); return; } alertBox('ลบแล็ค ' + esc(id) + ' แล้ว', 'success'); load(function () { index(); renderEdit(); }); }).catch(function (e) { alertBox(esc(e.message || e), 'danger'); });
+  }
   window.wmGen = function () {
     var pre = String($('wmGPre').value || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), n = Math.max(1, Math.min(100, Number($('wmGN').value) || 1)), lv = Number($('wmGL').value) || 1, sl = Number($('wmGS').value) || 10, zn = $('wmGZ').value.trim();
     if (!pre) { alertBox('ใส่ตัวนำหน้าแล็ค เช่น A', 'warning'); return; }

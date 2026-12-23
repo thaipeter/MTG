@@ -5698,7 +5698,8 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                     confirmButtonText: 'รับทราบ'
                 });
             } catch (e) {
-                alert('ทำรายการไม่สำเร็จ: ' + msg);
+                console.error('ทำรายการไม่สำเร็จ', msg);
+                Swal.fire({ icon: 'error', title: 'ทำรายการไม่สำเร็จ', text: String(msg) });
             }
         }
         window._gasGenericFail = _gasGenericFail; // เปิดให้เรียกได้จากทุกจุดในไฟล์ (ฟังก์ชันนี้อยู่ใน IIFE)
@@ -17283,11 +17284,11 @@ function _doSubmitTransaction(payload, submitBtn, originalText) {
                 .withSuccessHandler(function(res) {
                     if (btn) { btn.disabled = false; btn.textContent = 'บันทึก'; }
                     if (res && res.success) { if (_notesModal) _notesModal.hide(); loadNotes(); }
-                    else { alert('บันทึกไม่สำเร็จ: ' + (res ? res.error : 'unknown')); }
+                    else { Swal.fire({ icon: 'error', title: 'บันทึกไม่สำเร็จ', text: String((res && res.error) || 'ไม่ทราบสาเหตุ') }); }
                 })
                 .withFailureHandler(function(e) {
                     if (btn) { btn.disabled = false; btn.textContent = 'บันทึก'; }
-                    alert('เกิดข้อผิดพลาด: ' + e);
+                    Swal.fire({ icon: 'error', title: 'เกิดข้อผิดพลาด', text: String(e) });
                 })
                 .webSaveNote(payload);
         }
@@ -19736,9 +19737,10 @@ function showCatalogResult(category, unit) {
   sync();
 })();
 </script>
-<link rel="stylesheet" href="warehouse.css?v=c47d1179">
-<link rel="stylesheet" href="flat.css">
-<script src="warehouse.js?v=c47d1179"></script>
-<script src="flat.js"></script>
+<link rel="stylesheet" href="warehouse.css?v=fbd38e6e">
+<link rel="stylesheet" href="flat.css?v=1cc2c4d2">
+<link rel="stylesheet" href="popup.css?v=1cc2c4d2">
+<script src="warehouse.js?v=fbd38e6e"></script>
+<script src="flat.js?v=1cc2c4d2"></script>
 </body>
 </html>

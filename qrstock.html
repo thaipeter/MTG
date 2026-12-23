@@ -4418,10 +4418,13 @@ let _ntQtyTimer = {};
 function ntQty(id, d) { const n = ntGet(id); if (!n) return; n.qty = Math.max(1, n.qty + d); ntRender(); clearTimeout(_ntQtyTimer[id]); _ntQtyTimer[id] = setTimeout(() => callGAS('webNotesUpdate', [{ id, qty: n.qty }], () => {}, ntErr), 500); }
 function ntSetQty(id, v) { const n = ntGet(id); if (!n) return; const q = parseFloat(v); if (!isFinite(q) || q <= 0) { ntRender(); showToast('จำนวนต้องมากกว่า 0', 'error'); return; } n.qty = q; ntRender(); callGAS('webNotesUpdate', [{ id, qty: q }], () => {}, ntErr); }
 function ntToggle(id) { const n = ntGet(id); if (!n) return; n.done = !n.done; ntRender(); callGAS('webNotesUpdate', [{ id, done: n.done }], () => {}, e => { n.done = !n.done; ntRender(); ntErr(e); }); }
-function ntDel(id) { const n = ntGet(id); if (!n || !confirm('ลบ "' + n.name + '" ออกจากโน้ต?')) return; callGAS('webNotesDelete', [{ id }], () => { ntItems = ntItems.filter(x => x.id !== id); ntRender(); }, ntErr); }
-function ntClearDone() { const c = ntItems.filter(n => n.done).length; if (!c) { showToast('ยังไม่มีรายการที่ติ๊กเสร็จ', 'error'); return; } if (!confirm('ลบรายการที่ติ๊กเสร็จแล้ว ' + c + ' รายการ?')) return; callGAS('webNotesClearDone', [], () => { ntItems = ntItems.filter(n => !n.done); ntRender(); }, ntErr); }
-function ntRename(id) { const n = ntGet(id); if (!n) return; const v = prompt('แก้ชื่อรายการ', n.name); if (v && v.trim() && v.trim() !== n.name) { const old = n.name; n.name = v.trim(); ntRender(); callGAS('webNotesUpdate', [{ id, name: n.name }], () => {}, e => { n.name = old; ntRender(); ntErr(e); }); } }
-function ntManual() { const v = prompt('ชื่อรายการที่จะจด'); if (!v || !v.trim()) return; ntAdd({ name: v.trim(), qty: 1 }, r => { if (r && r.duplicate) showToast('มีรายการนี้ในโน้ตแล้ว', 'error'); }); }
+// กล่องถามก่อนทำ / กรอกข้อความ แบบเดียวกันทั้งแอป
+function askYes(title, yes, danger) { return Swal.fire({ icon: danger ? 'warning' : 'question', title: title, showCancelButton: true, reverseButtons: true, focusCancel: !!danger, confirmButtonText: yes, cancelButtonText: 'ยกเลิก', confirmButtonColor: danger ? '#ef4444' : undefined }).then(r => r.isConfirmed); }
+function askText(title, value) { return Swal.fire({ title: title, input: 'text', inputValue: value || '', showCancelButton: true, reverseButtons: true, confirmButtonText: 'บันทึก', cancelButtonText: 'ยกเลิก' }).then(r => r.isConfirmed ? String(r.value || '') : null); }
+async function ntDel(id) { const n = ntGet(id); if (!n || !(await askYes('ลบ "' + n.name + '" ออกจากโน้ต?', 'ลบ', true))) return; callGAS('webNotesDelete', [{ id }], () => { ntItems = ntItems.filter(x => x.id !== id); ntRender(); }, ntErr); }
+async function ntClearDone() { const c = ntItems.filter(n => n.done).length; if (!c) { showToast('ยังไม่มีรายการที่ติ๊กเสร็จ', 'error'); return; } if (!(await askYes('ลบรายการที่ติ๊กเสร็จแล้ว ' + c + ' รายการ?', 'ลบ', true))) return; callGAS('webNotesClearDone', [], () => { ntItems = ntItems.filter(n => !n.done); ntRender(); }, ntErr); }
+async function ntRename(id) { const n = ntGet(id); if (!n) return; const v = await askText('แก้ชื่อรายการ', n.name); if (v && v.trim() && v.trim() !== n.name) { const old = n.name; n.name = v.trim(); ntRender(); callGAS('webNotesUpdate', [{ id, name: n.name }], () => {}, e => { n.name = old; ntRender(); ntErr(e); }); } }
+async function ntManual() { const v = await askText('ชื่อรายการที่จะจด'); if (!v || !v.trim()) return; ntAdd({ name: v.trim(), qty: 1 }, r => { if (r && r.duplicate) showToast('มีรายการนี้ในโน้ตแล้ว', 'error'); }); }
 function ntPhotoMenu(id) {
   const n = ntGet(id); if (!n) return; const ph = n._tmp || n.photo;
   Swal.fire({ title: esc(n.name), background: '#1e1e1e', color: '#fff', showConfirmButton: false, showCancelButton: true, cancelButtonText: 'ปิด',
@@ -4693,8 +4696,8 @@ function tvOpen() {
   else tvRender();
 }
 let tvCats = [];
-function tvClose() {
-  if (tvRows.length && !confirm('ปิดหน้านี้? รายการที่ยังไม่บันทึกจะหายไป')) return;
+async function tvClose() {
+  if (tvRows.length && !(await askYes('ปิดหน้านี้? รายการที่ยังไม่บันทึกจะหายไป', 'ปิด', true))) return;
   tvRows = []; tvCanvas = null;
   document.getElementById('tvOverlay').style.display = 'none';
   document.getElementById('tvBar').style.display = 'none';
@@ -5004,8 +5007,8 @@ function ckOpen() {
   document.getElementById('ckOverlay').style.display = 'flex';
   if (ckItems.length) ckRender(); else ckShowPick();
 }
-function ckClose() {
-  if (ckItems.length && !confirm('ปิดหน้านี้? ผลตรวจที่ยังไม่บันทึกจะหายไป')) return;
+async function ckClose() {
+  if (ckItems.length && !(await askYes('ปิดหน้านี้? ผลตรวจที่ยังไม่บันทึกจะหายไป', 'ปิด', true))) return;
   ckItems = []; ckUnknown = []; ckLast = null;
   document.getElementById('ckOverlay').style.display = 'none';
   document.getElementById('ckBar').style.display = 'none';
@@ -5114,7 +5117,7 @@ function ckRender() {
   document.getElementById('ckBar').style.display = 'flex';
   document.getElementById('ckBarText').textContent = 'ครบ ' + cnt.ok + ' · ขาด ' + cnt.miss + ' · เกิน ' + cnt.over;
 }
-function ckReset() { if (ckItems.length && !confirm('ล้างผลตรวจนี้แล้วเริ่มใหม่?')) return; ckItems = []; ckUnknown = []; ckShowPick(); }
+async function ckReset() { if (ckItems.length && !(await askYes('ล้างผลตรวจนี้แล้วเริ่มใหม่?', 'ล้าง', true))) return; ckItems = []; ckUnknown = []; ckShowPick(); }
 function ckSet(i, v) { const r = ckItems[i]; if (!r) return; r.seen = Math.max(0, parseInt(v, 10) || 0); ckRender(); }
 function ckShowBox(i) {
   const r = ckItems[i]; if (!r || !r.box) return;
