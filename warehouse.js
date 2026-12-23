@@ -4,7 +4,7 @@
 (function () {
   var CW = 30, DEP = 54, LH = 66, POST = 12, Z0 = 26, SH = 11, BH = 36;      // กว้างต่อช่อง, ลึก, สูงต่อชั้น (หน่วยพิกเซลในฉาก)
   var PER_PAGE = 6;                               // จำนวนแล็คที่วาดพร้อมกัน
-  var S = window._wm = { racks: [], loaded: false, zone: 'all', focus: '', q: '', sel: '', rot: -24, tilt: 56, zoom: 1, edit: false, page: 0, occ: {}, legacy: 0, pick: null, built: false, sim: null, rpos: {}, caps: {}, capQ: null, tgt: null, wide: false, bd: null, sh: 0, it: '' };
+  var S = window._wm = { racks: [], loaded: false, zone: 'all', focus: '', q: '', sel: '', rot: -24, tilt: 56, zoom: 1, edit: false, page: 0, occ: {}, legacy: 0, pick: null, built: false, sim: null, rpos: {}, caps: {}, capQ: null, tgt: null, wide: false, bd: null, sh: 0, px: 0, py: 0, it: '' };
   function O() { return S.sim ? S.sim.occ : S.occ; }
 
   function $(id) { return document.getElementById(id); }
@@ -71,7 +71,7 @@
   function build() {
     S.built = true;
     $('warehouseMap').innerHTML =
-      '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><div><h3 class="fw-bold mb-1"><i class="fas fa-cubes me-2" style="color:#38bdf8"></i>ผังคลัง</h3><p class="text-muted small mb-0">กำหนดตำแหน่งจัดเก็บ: แล็ค · ชั้น · ช่อง — หมุนดูได้ คลิกช่องเพื่อดูหรือวางสินค้า</p></div>' +
+      '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><div><h3 class="fw-bold mb-1"><i class="fas fa-cubes me-2" style="color:#38bdf8"></i>ผังคลัง</h3><p class="text-muted small mb-0">กำหนดตำแหน่งจัดเก็บ: แล็ค · ชั้น · ช่อง — ลากเพื่อหมุน · ลูกกลิ้งเมาส์เพื่อซูม · ลากเมาส์ขวาเพื่อเลื่อน · คลิกช่องเพื่อดูหรือวางสินค้า</p></div>' +
       '<div class="d-flex gap-2 flex-wrap"><button class="btn btn-outline-info btn-sm" onclick="wmSimOpen()"><i class="fas fa-flask me-1"></i>จำลองจัดตามหมวดหมู่</button><button class="btn btn-outline-secondary btn-sm" id="wmEditBtn" onclick="wmToggleEdit()"><i class="fas fa-sliders-h me-1"></i>จัดการแล็ค</button></div></div>' +
       '<div id="wmAlert"></div><div id="wmBody"></div>';
   }
@@ -113,7 +113,7 @@
       '<div class="wm-bar"><div class="wm-search"><i class="fas fa-search"></i><input id="wmQ" type="search" placeholder="ค้นหาสินค้าเพื่อดูว่าอยู่ช่องไหน (ชื่อ / รหัส / Part No.)" value="' + esc(S.q) + '" oninput="wmSearch(this.value)"></div><div class="wm-chips">' + chips + '</div></div>' +
       focusBar +
       '<div class="wm-grid"><div class="wm-stagewrap"><div id="wmTip" class="wm-tip" style="display:none"></div><button type="button" id="wmAll" class="btn btn-sm btn-primary wm-all" style="display:none" onclick="wmShowAll()">ดูทั้งผัง</button><div id="wmStage" class="wm-stage"><div id="wmWorld" class="wm-world"></div></div>' +
-      '<div class="wm-ctl"><label>หมุน <input type="range" min="-180" max="180" value="' + S.rot + '" oninput="wmView(\'rot\',this.value)"></label><label>เอียง <input type="range" min="15" max="85" value="' + S.tilt + '" oninput="wmView(\'tilt\',this.value)"></label><label>ซูม <input type="range" min="40" max="220" value="' + Math.round(S.zoom * 100) + '" oninput="wmView(\'zoom\',this.value)"></label><button class="btn btn-sm btn-outline-secondary" onclick="wmTurn(-90)" title="หมุนซ้าย 90°">⟲ 90°</button><button class="btn btn-sm btn-outline-secondary" onclick="wmTurn(90)" title="หมุนขวา 90°">⟳ 90°</button><button class="btn btn-sm btn-outline-secondary" onclick="wmReset()">รีเซ็ตมุมมอง</button></div>' + pager + '</div>' +
+      '<div class="wm-ctl"><label>หมุน <input type="range" min="-180" max="180" value="' + S.rot + '" oninput="wmView(\'rot\',this.value)"></label><label>เอียง <input type="range" min="15" max="85" value="' + S.tilt + '" oninput="wmView(\'tilt\',this.value)"></label><label>ซูม <input type="range" min="50" max="600" value="' + Math.round(S.zoom * 100) + '" oninput="wmView(\'zoom\',this.value)"></label><button class="btn btn-sm btn-outline-secondary" onclick="wmTurn(-90)" title="หมุนซ้าย 90°">⟲ 90°</button><button class="btn btn-sm btn-outline-secondary" onclick="wmTurn(90)" title="หมุนขวา 90°">⟳ 90°</button><button class="btn btn-sm btn-outline-secondary" onclick="wmReset()">รีเซ็ตมุมมอง</button></div>' + pager + '</div>' +
       '<div id="wmSide" class="wm-side"></div></div>';
     drawWorld(); side(); bindDrag();
   }
@@ -381,15 +381,15 @@
   }
   var flyId = 0;
   function fly(rot, tilt) {
-    var id = ++flyId, from = S.bd || fullBox(), to = tgtBox() || fullBox(), r0 = S.rot, t0 = S.tilt, z0 = S.zoom, h0 = S.sh, h1 = shiftFor(), dr = ((rot - r0 + 540) % 360) - 180, t1 = null;
+    var id = ++flyId, from = S.bd || fullBox(), to = tgtBox() || fullBox(), r0 = S.rot, t0 = S.tilt, z0 = S.zoom, p0 = S.px, q0 = S.py, h0 = S.sh, h1 = shiftFor(), dr = ((rot - r0 + 540) % 360) - 180, t1 = null;
     ghost();
-    var end = function () { S.bd = S.tgt ? to : null; S.rot = rot; S.tilt = tilt; S.zoom = 1; S.sh = h1; G.slow = 0; G.q = 1; fit(); showSel(); tip(); var z = document.querySelectorAll('#warehouseMap .wm-ctl input[type=range]')[2]; if (z) z.value = 100; };
+    var end = function () { S.bd = S.tgt ? to : null; S.rot = rot; S.tilt = tilt; S.zoom = 1; S.px = S.py = 0; S.sh = h1; G.slow = 0; G.q = 1; fit(); showSel(); tip(); var z = document.querySelectorAll('#warehouseMap .wm-ctl input[type=range]')[2]; if (z) z.value = 100; };
     if (window.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches) { end(); return; }
     var step = function (now) {
       if (id !== flyId) return; if (t1 === null) t1 = now;
       var k = Math.min(1, (now - t1) / 450), e = 1 - Math.pow(1 - k, 3);
       if (k >= 1) { end(); return; }
-      S.bd = from.map(function (v, i) { return v + (to[i] - v) * e; }); S.rot = r0 + dr * e; S.tilt = t0 + (tilt - t0) * e; S.zoom = z0 + (1 - z0) * e; S.sh = h0 + (h1 - h0) * e; moving(); fit();
+      S.bd = from.map(function (v, i) { return v + (to[i] - v) * e; }); S.rot = r0 + dr * e; S.tilt = t0 + (tilt - t0) * e; S.zoom = z0 + (1 - z0) * e; S.sh = h0 + (h1 - h0) * e; S.px = p0 * (1 - e); S.py = q0 * (1 - e); moving(); fit();
       requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
@@ -446,6 +446,8 @@
       sc *= k; tx = (tx - (x0 + x9) / 2 + S.sh) * k; ty = (ty - (y0 + y9) / 2) * k;
     }
     sc *= S.zoom; tx = (tx - S.sh) * S.zoom + S.sh; ty *= S.zoom;
+    // เลื่อนภาพ (จากซูมเข้าหาเมาส์/ลากขวา) ไม่ให้หลุดขอบ
+    var lx = Math.max(0, S.zoom - 1) * sw / 2, ly = Math.max(0, S.zoom - 1) * sh / 2; S.px = Math.max(-lx, Math.min(lx, S.px)); S.py = Math.max(-ly, Math.min(ly, S.py)); tx += S.px; ty += S.py;
     G.v = { r: r, t: t, sc: sc, tx: tx, ty: ty, R: Math.sqrt(Math.pow(w._ext.w / 2 + 90, 2) + Math.pow(w._ext.d / 2 + 90, 2) + Math.pow(w._maxH + 60, 2)) };
     paint();
     var ls = w.querySelectorAll('.wm-lbl'), fcv = Math.cos(r) >= 0 ? 1 : -1;
@@ -454,19 +456,31 @@
       ls[i].style.transform = 'translate(' + pt[0].toFixed(1) + 'px,' + pt[1].toFixed(1) + 'px) translate(-50%,-50%)';
       ls[i].style.display = fc && fc !== fcv ? 'none' : '';   // เลขชั้นของด้านที่หันหลังให้ ไม่ต้องโชว์
     }
-    var rg = document.querySelectorAll('#warehouseMap .wm-ctl input[type=range]'); if (rg.length > 1) { rg[0].value = S.rot; rg[1].value = S.tilt; }
+    var rg = document.querySelectorAll('#warehouseMap .wm-ctl input[type=range]'); if (rg.length > 2) { rg[0].value = S.rot; rg[1].value = S.tilt; rg[2].value = Math.round(S.zoom * 100); }
   }
   window.wmView = function (k, v) { v = Number(v); if (k === 'zoom') S.zoom = v / 100; else S[k] = v; fit(); };
   window.wmTurn = function (d) { S.rot = ((S.rot + d + 180) % 360 + 360) % 360 - 180; var r = document.querySelector('#warehouseMap .wm-ctl input[type=range]'); if (r) r.value = S.rot; fit(); };
-  window.wmReset = function () { flyId++; S.tgt = null; S.rot = -24; S.tilt = 56; S.zoom = 1; if (S.sim) S.sim.hi = null; render(); };
+  window.wmReset = function () { flyId++; S.px = S.py = 0; S.tgt = null; S.rot = -24; S.tilt = 56; S.zoom = 1; if (S.sim) S.sim.hi = null; render(); };
   function bindDrag() {
     var st = $('wmStage'); if (!st) return;
     // กรอบเปลี่ยนขนาด (ย่อ/ขยายหน้าต่าง, Ctrl -/+, พับเมนู) → ปรับผังให้พอดีเอง
     if (S.ro) S.ro.disconnect();
     if (window.ResizeObserver) { S.ro = new ResizeObserver(function () { if (st.clientWidth) { fit(); tip(); } }); S.ro.observe(st); } else window.onresize = function () { fit(); };
+    st.addEventListener('wheel', function (e) {
+      if (e.ctrlKey) return;   // Ctrl+ลูกกลิ้ง = ซูมหน้าเว็บของเบราว์เซอร์ตามปกติ
+      var dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1), z = Math.max(.5, Math.min(6, S.zoom * Math.exp(-Math.max(-240, Math.min(240, dy)) * .0016)));
+      if (Math.abs(z - S.zoom) < .001) return;   // สุดระยะแล้ว ปล่อยให้เลื่อนหน้าเว็บต่อได้
+      e.preventDefault(); flyId++;
+      // ให้จุดใต้เมาส์อยู่ที่เดิมหลังซูม
+      var q = st.getBoundingClientRect(), k = z / S.zoom, cx = e.clientX - q.left - q.width / 2 - S.sh, cy = e.clientY - q.top - q.height / 2;
+      S.px = cx + (S.px - cx) * k; S.py = cy + (S.py - cy) * k; S.zoom = z;
+      if (!S.wr) S.wr = requestAnimationFrame(function () { S.wr = 0; moving(); fit(); });
+      clearTimeout(S.wt); S.wt = setTimeout(rest, 180);
+    }, { passive: false });
+    st.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     var down = null, moved = false, raf = 0;
-    st.addEventListener('pointerdown', function (e) { flyId++; down = { x: e.clientX, y: e.clientY, rot: S.rot, tilt: S.tilt }; moved = false; });
-    window.addEventListener('pointermove', function (e) { if (!down) return; var dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.abs(dx) + Math.abs(dy) > 6) moved = true; if (!moved) return; var r = down.rot + dx * 0.9; r = ((r + 180) % 360 + 360) % 360 - 180; S.rot = r; S.tilt = Math.max(15, Math.min(85, down.tilt - dy * 0.3)); if (!raf) raf = requestAnimationFrame(function () { raf = 0; moving(); fit(); }); });
+    st.addEventListener('pointerdown', function (e) { flyId++; down = { x: e.clientX, y: e.clientY, rot: S.rot, tilt: S.tilt, pan: e.button === 2 || e.shiftKey, px: S.px, py: S.py }; moved = false; });
+    window.addEventListener('pointermove', function (e) { if (!down) return; var dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.abs(dx) + Math.abs(dy) > 6) moved = true; if (!moved) return; if (down.pan) { S.px = down.px + dx; S.py = down.py + dy; if (!raf) raf = requestAnimationFrame(function () { raf = 0; moving(); fit(); }); return; } var r = down.rot + dx * 0.9; r = ((r + 180) % 360 + 360) % 360 - 180; S.rot = r; S.tilt = Math.max(15, Math.min(85, down.tilt - dy * 0.3)); if (!raf) raf = requestAnimationFrame(function () { raf = 0; moving(); fit(); }); });
     window.addEventListener('pointerup', function () { if (down) rest(); down = null; setTimeout(function () { moved = false; }, 0); });
     st.addEventListener('click', function (e) {
       if (moved) return;
@@ -486,7 +500,9 @@
     S.it = ''; S.sel = code;
     // หันไปหน้าแล็คของกล่องที่เลือก (ถ้าซูมดูแล็คนี้อยู่แล้ว คงระยะเดิม)
     var id = code.split('-')[0]; if (!S.tgt || S.tgt.some(function (c) { return c.split('-')[0] !== id; })) { S.tgt = [code]; S.wide = true; }
-    showSel(); tip(); side(); fly(front(id), 72);
+    // หันหน้าตรงอยู่แล้วในแล็คเดิม: ไม่ขยับ คงระยะที่ซูมไว้
+    var here = S.tgt[0] !== code && S.sh === shiftFor() && Math.abs(S.rot - front(id)) < 4 && Math.abs(S.tilt - 72) < 4;
+    showSel(); tip(); side(); if (!here) fly(front(id), 72);
   };
   function side() {
     var el = $('wmSide'); if (!el) return;
