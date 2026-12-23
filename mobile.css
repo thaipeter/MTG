@@ -1,0 +1,107 @@
+/* หน้าตามือถือของ Dashboard (≤768px) ใช้คู่กับ mobile.js — จอคอมไม่ถูกแตะ
+   ส่วนประกอบกลาง: .m-top แถบบน, .m-nav แถบล่าง, table.m-cards ตารางเป็นการ์ด, .m-update แถบเวอร์ชันใหม่ */
+.m-nav,.m-title,.m-only{display:none}
+.m-update{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;z-index:2400;display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100vw - 24px);padding:10px 10px 10px 16px;border-radius:12px;background:#1E293B;color:#F8FAFC;border:1px solid #475569;box-shadow:0 10px 30px rgba(0,0,0,.45);font-size:.95rem}
+.m-update button{min-height:40px;border:0;border-radius:8px;padding:0 16px;font-weight:700}
+.m-update .go{background:var(--primary-color,#e8a020);color:#1a1200}
+.m-update .no{background:transparent;color:#cbd5e1;padding:0 8px}
+
+@media screen and (max-width:768px){
+  :root{--m-nav:62px;--m-safe:env(safe-area-inset-bottom,0px)}
+  html{-webkit-text-size-adjust:100%}
+  button,a,[onclick],input,select{touch-action:manipulation}
+
+  /* ---- แถบบน ---- */
+  #content .navbar{position:fixed!important;top:0;left:0;right:0;width:100%!important;margin:0!important;background:var(--card-bg,#161922)!important;border-bottom:1px solid var(--border-color,#2a2f3d);z-index:1020;padding-top:env(safe-area-inset-top,0px)!important}
+  #content .topnav-inner{display:flex!important;align-items:center;gap:4px;padding:0 8px!important;min-height:56px;width:100%;max-width:100vw}
+  #content .mobile-menu-btn{width:44px;height:44px;margin:0;background:transparent;border:0;font-size:19px;color:var(--text-main,#eee)}
+  .m-title{display:block;flex:1 1 auto;min-width:0;font-size:1.1rem;font-weight:700;color:var(--text-main,#eee);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #content .topnav-right{display:flex!important;align-items:center;gap:0!important;flex:0 0 auto;margin:0!important;padding:0!important}
+  #content .topnav-right>*{flex:0 0 44px;width:44px!important;height:44px!important;min-width:0!important;display:flex;align-items:center;justify-content:center;padding:0!important;margin:0!important;background:transparent!important;border:0!important;box-shadow:none!important}
+  #content .topnav-right>.d-none,#content #flatBtn,#content #navThemeBtn,#content #navInstallBtn{display:none!important}
+  #content .topnav-right .dropdown>a{padding:7px!important}
+  #content .topnav-right .dropdown>a>span,#content .topnav-right .dropdown>a>.fa-chevron-down{display:none!important}
+  #content .topnav-right .badge{transform:translate(-40%,10%)!important}
+  #content .topnav-right .dropdown-item{min-height:46px;display:flex;align-items:center}
+
+  #content{padding-top:calc(57px + env(safe-area-inset-top,0px))!important}
+  .section-view{scroll-margin-top:70px}
+  /* ---- เมนูข้าง ---- */
+  .mobile-nav-panel{width:84%!important;max-width:320px!important;padding:env(safe-area-inset-top,0px) 0 calc(20px + var(--m-safe));overscroll-behavior:contain}
+  .mobile-nav-header{position:sticky;top:0;background:inherit;z-index:1}
+  .mobile-nav-close{width:44px!important;height:44px!important}
+  .mobile-nav-panel a{min-height:48px;font-size:1rem!important;border-left:0!important;margin:0 8px;border-radius:10px}
+  .mobile-nav-group-title{font-size:.82rem!important;letter-spacing:0!important;color:#94a3b8!important}
+  .m-only{display:flex}
+
+  /* ---- แถบล่าง ---- */
+  .m-nav{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:1030;height:calc(var(--m-nav) + var(--m-safe));padding-bottom:var(--m-safe);background:var(--card-bg,#161922);border-top:1px solid var(--border-color,#2a2f3d)}
+  .m-nav button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;padding:0;border:0;background:none;color:#97a3b6;font-size:.76rem;font-weight:600}
+  .m-nav button i{font-size:1.15rem;line-height:1}
+  .m-nav button.on{color:var(--primary-color,#e8a020)}
+  .m-nav button.on::before{content:'';position:absolute;top:0;width:34px;height:3px;border-radius:0 0 3px 3px;background:currentColor}
+  .m-nav .n{position:absolute;top:6px;left:calc(50% + 6px);min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#dc2626;color:#fff;font-size:.68rem;line-height:18px;text-align:center}
+  .m-nav .n:empty{display:none}
+  body.m-kb .m-nav,body.m-kb #floatNoteBtn{display:none!important}
+  .page-content{padding:14px 12px calc(var(--m-nav) + var(--m-safe) + 76px)!important}
+  body.m-kb .page-content{padding-bottom:40vh!important}
+  #floatNoteBtn{width:48px!important;height:48px!important;right:12px!important;bottom:calc(var(--m-nav) + var(--m-safe) + 12px)!important}
+  .m-update{bottom:calc(var(--m-nav) + var(--m-safe) + 12px)}
+
+  /* ---- หัวหน้า/ปุ่ม/ช่องกรอก ---- */
+  .section-view h1,.section-view h2,.section-view h3{font-size:1.3rem!important;line-height:1.35}
+  #content .page-content .btn:not(.btn-close),.modal .btn:not(.btn-close){min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+  #content .page-content .btn.d-none,.modal .btn.d-none{display:none!important}
+  #content .page-content .btn-sm{padding:6px 12px;font-size:.92rem}
+  #content .inv-act{gap:6px}
+  #content .inv-act .btn{min-width:44px;height:44px!important}
+  .page-content .form-control:not(textarea),.page-content .form-select,.modal .form-control:not(textarea),.modal .form-select{min-height:46px;font-size:16px!important}
+  .page-content textarea,.modal textarea{font-size:16px!important}
+  .form-check-input{width:1.35em;height:1.35em}
+  .form-switch .form-check-input{width:2.4em}
+  .nav-tabs .nav-link{min-height:44px;font-size:.92rem!important;letter-spacing:0!important;text-transform:none!important}
+  .nav-tabs{padding-left:8px!important;padding-right:8px!important}
+
+  html body .page-content .btn.btn-info,html body .page-content .btn.btn-info *{color:#04222b!important}
+  .section-view>.d-flex.justify-content-between p,.section-view .db2-sub{font-size:.9rem!important;font-weight:400!important;letter-spacing:0!important}
+  html body #dashboard .stat-card .stat-value{font-size:clamp(1rem,5.2vw,1.7rem)!important;overflow-wrap:normal;white-space:nowrap;line-height:1.3}
+  #qrManagement .d-flex:has(>.btn){flex-wrap:wrap!important}
+  #qrManagement .d-flex>.btn{flex:1 1 100%;flex-wrap:nowrap;white-space:nowrap}
+  .st-chip{min-height:44px}
+  #aiCenter{overflow-x:hidden}
+  /* ---- ตัวกรอง: ไม่ล้นขอบ ---- */
+  .page-content .filter-group{padding:10px!important;min-width:0}
+  .page-content .filter-group>*{width:100%!important;max-width:100%!important;min-width:0!important;margin:0!important;padding-left:0!important;border-left:0!important}
+  .page-content .filter-group .d-flex{min-width:0;flex-wrap:wrap}
+  .page-content .filter-group .d-flex>.btn:last-child:not(:first-child){flex:1 1 100%}
+  .page-content .filter-group input[type=date]{flex:1 1 120px;width:auto!important;min-width:0!important;padding-left:8px;padding-right:6px}
+  .page-content .filter-group select{flex:1 1 0;min-width:0!important}
+
+  /* ---- ตาราง → การ์ด ---- */
+  table.m-cards{display:block;width:100%!important;min-width:0!important;table-layout:auto!important;background:transparent!important}
+  table.m-cards>thead{display:none}
+  table.m-cards.m-head>thead,table.m-cards.m-head>thead>tr{display:block}
+  table.m-cards.m-head>thead th{display:none}
+  table.m-cards.m-head>thead th.m-tool{display:flex;align-items:center;gap:10px;min-height:44px;width:100%!important;padding:4px 12px;border:0}
+  table.m-cards.m-head>thead th.m-tool::after{content:'เลือกทั้งหมด'}
+  table.m-cards>tbody,table.m-cards>tfoot{display:block;width:100%}
+  table.m-cards>tbody>tr,table.m-cards>tfoot>tr{display:block;margin:0 0 10px;padding:6px 12px;border:1px solid var(--border-color,#2a2f3d);border-radius:12px;background:var(--card-bg,#161922)!important}
+  table.m-cards>tbody>tr[hidden],table.m-cards>tbody>tr.d-none,table.m-cards>tbody>tr[style*="display: none"],table.m-cards>tbody>tr[style*="display:none"]{display:none!important}
+  table.m-cards>tbody>tr>td,table.m-cards>tfoot>tr>td{display:flex!important;align-items:center;justify-content:space-between;gap:14px;width:100%!important;max-width:none!important;min-width:0!important;min-height:34px;padding:6px 0!important;border:0!important;border-bottom:1px solid rgba(148,163,184,.14)!important;text-align:right!important;white-space:normal!important;overflow-wrap:anywhere;background:transparent!important;box-shadow:none!important}
+  table.m-cards>tbody>tr>td:last-child{border-bottom:0!important}
+  table.m-cards>tbody>tr>td[data-label]::before{content:attr(data-label);flex:0 0 32%;max-width:40%;text-align:left;color:#9aa6b8;font-size:.86rem;font-weight:500}
+  table.m-cards>tbody>tr>td:not([data-label]),table.m-cards>tbody>tr>td[colspan]:not([colspan="1"]){justify-content:center;text-align:center!important}
+  table.m-cards>tbody>tr>td.m-empty{display:none!important}
+  table.m-cards>tbody>tr>td>*{max-width:100%}
+  table.m-cards>tbody>tr>td:has(.btn+.btn),table.m-cards>tbody>tr>td:has(.btn+.btn)>*{flex-wrap:wrap}
+  table.m-cards>tbody>tr>td:has(.btn+.btn)>div{display:flex!important;gap:8px!important;flex:1 1 100%;justify-content:stretch!important}
+  table.m-cards>tbody>tr>td:has(.btn+.btn) .btn{flex:1 1 auto}
+  table.m-cards .badge{white-space:nowrap}
+  table.m-cards .form-control,table.m-cards .form-select{max-width:180px}
+  #dashboard #dashTxTable.m-cards>tbody>tr>td{display:flex!important}
+}
+/* จอเล็กมาก */
+@media screen and (max-width:350px){
+  #content .topnav-right>*{flex-basis:40px;width:40px!important}
+  .m-nav button{font-size:.7rem}
+}
