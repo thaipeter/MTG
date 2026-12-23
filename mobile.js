@@ -7,17 +7,19 @@
 
   // ---------- ชื่อหน้า + แถบล่าง ----------
   var NAMES = { dashboard: 'หน้าหลัก', transactionsInOut: 'รับ / เบิก', pendingApprovals: 'รออนุมัติ', monthlyOrders: 'ใบสั่งซื้อ', borrowedItems: 'ยืม / คืน', items: 'อะไหล่', tools: 'เครื่องมือ', bulkReceive: 'รับเข้าจากไฟล์', warehouseMap: 'ผังคลัง', qrManagement: 'QR Code', history: 'ประวัติ', notes: 'โน้ต', aiCenter: 'AI วิเคราะห์คลัง', receiptPrint: 'พิมพ์ใบเบิก', replacementSlip: 'ออกใบแทน', archiveMgmt: 'คลังเอกสารเก่า', takenMarks: 'หยิบไปก่อน', stockTakeMgmt: 'ตรวจนับสต็อก', settings: 'ตั้งค่า' };
-  var TABS = [['dashboard', 'หน้าหลัก', 'fa-house'], ['transactionsInOut', 'รับ/เบิก', 'fa-right-left'], ['items', 'อะไหล่', 'fa-box'], ['pendingApprovals', 'อนุมัติ', 'fa-clipboard-check'], ['', 'เมนู', 'fa-bars']];
+  var TABS = [['dashboard', 'หน้าหลัก', 'fa-house'], ['transactionsInOut', 'รับ/เบิก', 'fa-right-left'], ['items', 'อะไหล่', 'fa-gear'], ['pendingApprovals', 'อนุมัติ', 'fa-clipboard-check'], ['', 'เมนู', 'fa-bars']];
   function admin() { try { return currentUserProfile.role === 'admin'; } catch (e) { return false; } }
   function build() {
     var bar = $('.topnav-inner'), burger = $('.mobile-menu-btn');
-    if (bar && burger && !$('.m-title')) { var t = document.createElement('div'); t.className = 'm-title'; burger.after(t); }
+    if (bar && burger && !$('.m-title')) { var t = document.createElement('div'); t.className = 'm-title'; burger.after(t);
+      var bk = document.createElement('button'); bk.type = 'button'; bk.className = 'm-back'; bk.setAttribute('aria-label', 'กลับ'); bk.innerHTML = '<i class="fas fa-chevron-left"></i>'; bk.onclick = function () { mxBack(); }; burger.after(bk);
+      var lg = document.createElement('img'); lg.className = 'm-logo'; lg.src = 'logo-mountain.png'; lg.alt = ''; bk.after(lg); }
     if (!$('.m-nav')) {
       var n = document.createElement('nav'); n.className = 'm-nav'; n.setAttribute('aria-label', 'เมนูหลัก');
       TABS.forEach(function (x) {
         var b = document.createElement('button'); b.type = 'button'; b.dataset.go = x[0];
         b.innerHTML = '<i class="fas ' + x[2] + '" aria-hidden="true"></i><span class="t">' + x[1] + '</span><span class="n"></span>';
-        b.onclick = function () { if (b.dataset.go) { goTo(b.dataset.go); window.scrollTo(0, 0); } else toggleMobileNav(); };
+        b.onclick = function () { if (b.dataset.go) mxGo(b.dataset.go); else mxMenu(); };
         n.appendChild(b);
       });
       document.body.appendChild(n);
@@ -29,12 +31,13 @@
       a.onclick = function () { toggleMobileNav(false); var b = document.getElementById(x[2]); if (b) b.click(); }; p.appendChild(a);
     });
   }
+  window.mxSync = function () { sync(); };
   function sync() {
-    var s = $('.section-view.active'), id = s ? s.id : 'dashboard', t = $('.m-title'); if (t) t.textContent = NAMES[id] || '';
+    var ov = window.mxOver ? mxOver() : '', s = $('.section-view.active'), id = s ? s.id : 'dashboard', t = $('.m-title'); if (t && !ov) t.textContent = id === 'dashboard' ? 'คลังอะไหล่เมาท์เทน' : NAMES[id] || '';
     var hit = false, isAdmin = admin();
     all('.m-nav button').forEach(function (b, i) {
       if (i === 3) { var g = isAdmin ? 'pendingApprovals' : 'borrowedItems'; if (b.dataset.go !== g) { b.dataset.go = g; $('.t', b).textContent = isAdmin ? 'อนุมัติ' : 'ยืม/คืน'; } }
-      var on = b.dataset.go === id; if (on) hit = true; if (!b.dataset.go) on = !hit; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      var on = ov === 'menu' ? false : b.dataset.go === id; if (on) hit = true; if (!b.dataset.go) on = !hit; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
     var bell = $('#navApprovalBellBadge'), n = all('.m-nav .n')[3]; if (n) { var v = isAdmin && bell && !bell.classList.contains('d-none') ? bell.textContent.trim() : ''; if (v === '0') v = ''; if (n.textContent !== v) n.textContent = v; }
     var ins = $('.m-only[data-for=navInstallBtn]'), ib = $('#navInstallBtn'); if (ins && ib) ins.style.display = ib.classList.contains('d-none') ? 'none' : '';

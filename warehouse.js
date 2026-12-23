@@ -469,6 +469,7 @@
     // กรอบเปลี่ยนขนาด (ย่อ/ขยายหน้าต่าง, Ctrl -/+, พับเมนู) → ปรับผังให้พอดีเอง
     if (S.ro) S.ro.disconnect();
     if (window.ResizeObserver) { S.ro = new ResizeObserver(function () { if (st.clientWidth) { fit(); tip(); } }); S.ro.observe(st); } else window.onresize = function () { fit(); };
+    var down = null, moved = false, raf = 0;
     st.addEventListener('wheel', function (e) {
       if (e.ctrlKey) return;   // Ctrl+ลูกกลิ้ง = ซูมหน้าเว็บของเบราว์เซอร์ตามปกติ
       var dy = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1), z = Math.max(.5, Math.min(6, S.zoom * Math.exp(-Math.max(-240, Math.min(240, dy)) * .0016)));
@@ -481,8 +482,17 @@
       clearTimeout(S.wt); S.wt = setTimeout(rest, 180);
     }, { passive: false });
     st.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-    var down = null, moved = false, raf = 0;
-    st.addEventListener('pointerdown', function (e) { flyId++; down = { x: e.clientX, y: e.clientY, rot: S.rot, tilt: S.tilt, pan: e.button === 2 || e.shiftKey, px: S.px, py: S.py }; moved = false; });
+    // สองนิ้ว: ถ่าง/หุบเพื่อซูมเข้าหาจุดกลางนิ้ว และลากพร้อมกันเพื่อเลื่อน
+    var pin = null, two = function (e) { var q = st.getBoundingClientRect(), a = e.touches[0], b = e.touches[1]; return { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), x: (a.clientX + b.clientX) / 2 - q.left - q.width / 2, y: (a.clientY + b.clientY) / 2 - q.top - q.height / 2 }; };
+    st.addEventListener('touchstart', function (e) { if (e.touches.length === 2) { flyId++; down = null; moved = true; pin = two(e); e.preventDefault(); } }, { passive: false });
+    st.addEventListener('touchmove', function (e) {
+      if (!pin || e.touches.length !== 2) return; e.preventDefault(); down = null; moved = true;
+      var n = two(e), z = Math.max(.5, Math.min(6, S.zoom * n.d / Math.max(1, pin.d))), k = z / S.zoom; S.px = n.x + (S.px - pin.x) * k; S.py = n.y + (S.py - pin.y) * k; S.zoom = z; pin = n;
+      if (!raf) raf = requestAnimationFrame(function () { raf = 0; moving(); fit(); });
+    }, { passive: false });
+    st.addEventListener('touchend', function (e) { if (pin && e.touches.length < 2) { pin = null; rest(); setTimeout(function () { moved = false; }, 350); } });
+
+    st.addEventListener('pointerdown', function (e) { if (pin || !e.isPrimary) return; flyId++; down = { x: e.clientX, y: e.clientY, rot: S.rot, tilt: S.tilt, pan: e.button === 2 || e.shiftKey, px: S.px, py: S.py }; moved = false; });
     window.addEventListener('pointermove', function (e) { if (!down) return; var dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.abs(dx) + Math.abs(dy) > 6) moved = true; if (!moved) return; if (down.pan) { S.px = down.px + dx; S.py = down.py + dy; if (!raf) raf = requestAnimationFrame(function () { raf = 0; moving(); fit(); }); return; } var r = down.rot + dx * 0.9; r = ((r + 180) % 360 + 360) % 360 - 180; S.rot = r; S.tilt = Math.max(15, Math.min(85, down.tilt - dy * 0.3)); if (!raf) raf = requestAnimationFrame(function () { raf = 0; moving(); fit(); }); });
     window.addEventListener('pointerup', function () { if (down) rest(); down = null; setTimeout(function () { moved = false; }, 0); });
     st.addEventListener('click', function (e) {
