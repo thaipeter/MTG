@@ -64,3 +64,8 @@
 #warehouseMap .wm-nogl{padding:24px;color:#e2e8f0;pointer-events:auto}
 #warehouseMap .wm-capbox{border-top:1px solid #334155;margin-top:6px;padding:4px 0 6px}
 #warehouseMap .wm-link{background:none;border:0;color:#7dd3fc;text-decoration:underline;font-size:.85rem;padding:4px 6px;margin-left:6px}
+#warehouseMap .wm-tipbtn{display:block;flex:1;min-width:0;width:100%;text-align:left;background:none;border:0;color:inherit;padding:2px 4px;border-radius:6px}
+#warehouseMap .wm-tipbtn>span{display:block}#warehouseMap .wm-more{color:#7dd3fc;font-size:.82rem;margin-top:2px}
+#warehouseMap button.wm-tipbtn:hover,#warehouseMap button.wm-tipbtn:focus-visible{background:rgba(56,189,248,.14)}
+#warehouseMap .wm-dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:6px 4px 0;font-size:.86rem}#warehouseMap .wm-dl dt{font-weight:400;color:#a8b3c5}#warehouseMap .wm-dl dd{margin:0;overflow-wrap:anywhere}
+#warehouseMap .wm-tip .text-muted{color:#a8b3c5!important}
