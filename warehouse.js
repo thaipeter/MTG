@@ -4,7 +4,8 @@
 (function () {
   var CW = 30, DEP = 54, LH = 66, POST = 4;      // กว้างต่อช่อง, ลึก, สูงต่อชั้น (หน่วยพิกเซลในฉาก)
   var PER_PAGE = 6;                               // จำนวนแล็คที่วาดพร้อมกัน
-  var S = window._wm = { racks: [], loaded: false, zone: 'all', focus: '', q: '', sel: '', rot: -24, tilt: 56, zoom: 1, edit: false, page: 0, occ: {}, legacy: 0, pick: null, built: false };
+  var S = window._wm = { racks: [], loaded: false, zone: 'all', focus: '', q: '', sel: '', rot: -24, tilt: 56, zoom: 1, edit: false, page: 0, occ: {}, legacy: 0, pick: null, built: false, sim: null };
+  function O() { return S.sim ? S.sim.occ : S.occ; }
 
   function $(id) { return document.getElementById(id); }
   function esc(s) { return (typeof escapeHtml === 'function') ? escapeHtml(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -46,7 +47,7 @@
     S.built = true;
     $('warehouseMap').innerHTML =
       '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><div><h3 class="fw-bold mb-1"><i class="fas fa-cubes me-2" style="color:#38bdf8"></i>ผังคลัง</h3><p class="text-muted small mb-0">กำหนดตำแหน่งจัดเก็บ: แล็ค · ชั้น · ช่อง — หมุนดูได้ คลิกช่องเพื่อดูหรือวางสินค้า</p></div>' +
-      '<div class="d-flex gap-2 flex-wrap"><button class="btn btn-outline-secondary btn-sm" id="wmEditBtn" onclick="wmToggleEdit()"><i class="fas fa-sliders-h me-1"></i>จัดการแล็ค</button></div></div>' +
+      '<div class="d-flex gap-2 flex-wrap"><button class="btn btn-outline-info btn-sm" onclick="wmSimOpen()"><i class="fas fa-flask me-1"></i>จำลองจัดตามหมวดหมู่</button><button class="btn btn-outline-secondary btn-sm" id="wmEditBtn" onclick="wmToggleEdit()"><i class="fas fa-sliders-h me-1"></i>จัดการแล็ค</button></div></div>' +
       '<div id="wmAlert"></div><div id="wmBody"></div>';
     window.addEventListener('resize', function () { if ($('warehouseMap') && $('warehouseMap').classList.contains('active')) fit(); });
   }
@@ -65,8 +66,8 @@
   function matches() {
     var q = S.q.trim().toLowerCase(); if (!q) return [];
     var out = [];
-    Object.keys(S.occ).forEach(function (k) {
-      if (S.occ[k].some(function (it) { return (String(it.code) + ' ' + String(it.name) + ' ' + String(it.partNo || '')).toLowerCase().indexOf(q) !== -1; })) out.push(k);
+    Object.keys(O()).forEach(function (k) {
+      if (O()[k].some(function (it) { return (String(it.code) + ' ' + String(it.name) + ' ' + String(it.partNo || '')).toLowerCase().indexOf(q) !== -1; })) out.push(k);
     });
     return out;
   }
@@ -94,8 +95,8 @@
   }
 
   // ---------- วาด 3 มิติ ----------
-  function cube(x, y, z, w, d, h, cls, attrs) {
-    return '<div class="wm-c ' + (cls || '') + '" ' + (attrs || '') + ' style="transform:translate3d(' + x + 'px,' + y + 'px,' + z + 'px);width:' + w + 'px;height:' + d + 'px">' +
+  function cube(x, y, z, w, d, h, cls, attrs, extra) {
+    return '<div class="wm-c ' + (cls || '') + '" ' + (attrs || '') + ' style="transform:translate3d(' + x + 'px,' + y + 'px,' + z + 'px);width:' + w + 'px;height:' + d + 'px;' + (extra || '') + '">' +
       '<i class="f t" style="width:' + w + 'px;height:' + d + 'px;transform:translateZ(' + h + 'px)"></i>' +
       '<i class="f fr" style="width:' + w + 'px;height:' + h + 'px;top:' + d + 'px;transform:rotateX(90deg)"></i>' +
       '<i class="f bk" style="width:' + w + 'px;height:' + h + 'px;top:0;transform:rotateX(90deg)"></i>' +
@@ -103,7 +104,7 @@
       '<i class="f rt" style="width:' + d + 'px;height:' + h + 'px;left:' + w + 'px;transform:rotateZ(90deg) rotateX(90deg)"></i></div>';
   }
   function slotState(code, hits) {
-    var arr = S.occ[code]; if (!arr || !arr.length) return '';
+    var arr = O()[code]; if (!arr || !arr.length) return '';
     if (hits[code]) return 'hit';
     var low = arr.some(function (it) { return Number(it.stock) <= Number(it.min || 0) && Number(it.min || 0) > 0; });
     return low ? 'low' : 'ok';
@@ -117,10 +118,13 @@
       var z = (lv - 1) * LH;
       h += cube(0, 0, z, W, DEP, 3, 'shelf');
       for (var sl = 1; sl <= r.slots; sl++) {
-        var code = r.id + '-' + lv + '-' + sl, st = slotState(code, hits), n = (S.occ[code] || []).length, x = (sl - 1) * CW + 2;
+        var code = r.id + '-' + lv + '-' + sl, st = slotState(code, hits), n = (O()[code] || []).length, x = (sl - 1) * CW + 2;
         var cls = 'pad' + (S.sel === code ? ' sel' : '');
         h += '<div class="wm-c ' + cls + '" data-slot="' + code + '" style="transform:translate3d(' + x + 'px,3px,' + (z + 3.5) + 'px);width:' + (CW - 4) + 'px;height:' + (DEP - 6) + 'px"><i class="f t" style="width:100%;height:100%;transform:translateZ(0)"></i></div>';
-        if (n) h += cube(x + 1, 6, z + 3, CW - 6, DEP - 12, Math.min(LH - 14, 16 + Math.min(n, 4) * 10), 'box ' + st + (S.sel === code ? ' sel' : ''), 'data-slot="' + code + '"');
+        if (n) {
+          var bi = S.sim ? S.sim.slotBlock[code] : -1, dim = S.sim && S.sim.hi != null && S.sim.hi !== bi;
+          h += cube(x + 1, 6, z + 3, CW - 6, DEP - 12, Math.min(LH - 14, 16 + Math.min(n, 4) * 10), 'box ' + (S.sim ? 'cat' : st) + (st === 'hit' && S.sim ? ' hit' : '') + (dim ? ' dim' : '') + (S.sel === code ? ' sel' : ''), 'data-slot="' + code + '"', S.sim ? '--cc:' + S.sim.blocks[bi].color : '');
+        }
       }
       // ป้ายเลขชั้น
       h += '<div class="wm-lbl lv" style="transform:translate3d(-14px,' + (DEP / 2) + 'px,' + (z + 18) + 'px) rotateZ(calc(var(--rot) * -1)) rotateX(calc(var(--tilt) * -1)) translate(-50%,-50%)">' + lv + '</div>';
@@ -131,10 +135,10 @@
   function drawWorld() {
     var world = $('wmWorld'); if (!world) return;
     var list = visibleRacks(), pageList = S.focus ? list : list.slice(S.page * PER_PAGE, (S.page + 1) * PER_PAGE);
-    var maxRow = 1100, x = 0, y = 0, rowH = 0, pos = [], ext = { w: 0, d: 0 };
+    var AISLE = 120, ROWGAP = 260, y = 0, pos = [], ext = { w: 0, d: 0 }, lastZone = null;
     pageList.forEach(function (r) {
-      var w = r.slots * CW; if (x > 0 && x + w > maxRow) { x = 0; y += rowH + 70; rowH = 0; }
-      pos.push([r, x, y]); x += w + 60; rowH = Math.max(rowH, DEP); ext.w = Math.max(ext.w, x - 60); ext.d = y + DEP;
+      var z = r.zone || ''; if (lastZone !== null) y += DEP + (z === lastZone ? AISLE : ROWGAP); lastZone = z;
+      pos.push([r, 0, y]); ext.w = Math.max(ext.w, r.slots * CW); ext.d = y + DEP;
     });
     var h = '<div class="wm-floor" style="width:' + (ext.w + 160) + 'px;height:' + (ext.d + 160) + 'px;transform:translate3d(-80px,-80px,-1px)"></div>';
     pos.forEach(function (p) { h += rackHtml(p[0], p[1], p[2]); });
@@ -176,9 +180,10 @@
   };
   function side() {
     var el = $('wmSide'); if (!el) return;
+    if (S.sim) { simSide(el); return; }
     if (!S.sel) {
-      var placed = {}, total = allItems().length; Object.keys(S.occ).forEach(function (k) { S.occ[k].forEach(function (it) { placed[it.code] = 1; }); });
-      var nPlaced = Object.keys(placed).length, slotsAll = S.racks.reduce(function (a, r) { return a + r.levels * r.slots; }, 0), occN = Object.keys(S.occ).length;
+      var placed = {}, total = allItems().length; Object.keys(O()).forEach(function (k) { O()[k].forEach(function (it) { placed[it.code] = 1; }); });
+      var nPlaced = Object.keys(placed).length, slotsAll = S.racks.reduce(function (a, r) { return a + r.levels * r.slots; }, 0), occN = Object.keys(O()).length;
       var mh = matches();
       el.innerHTML = '<div class="wm-card"><h6 class="fw-bold mb-2">สรุปผังคลัง</h6><div class="wm-stat"><b>' + S.racks.length + '</b><span>แล็ค</span></div><div class="wm-stat"><b>' + slotsAll + '</b><span>ช่องทั้งหมด</span></div><div class="wm-stat"><b>' + occN + '</b><span>ช่องที่มีของ</span></div>' +
         '<div class="small text-muted mt-2">วางตำแหน่งแล้ว ' + nPlaced + ' จาก ' + total + ' รายการ' + (S.legacy ? '<br>ตำแหน่งแบบข้อความเดิมที่ยังไม่อยู่ในผัง: ' + S.legacy + ' รายการ' : '') + '</div>' +
@@ -187,7 +192,7 @@
         '<div class="wm-legend"><span><i class="lg ok"></i>มีของ</span><span><i class="lg low"></i>ใกล้หมด</span><span><i class="lg hit"></i>ผลค้นหา</span></div>';
       bindPick(); return;
     }
-    var arr = S.occ[S.sel] || [];
+    var arr = O()[S.sel] || [];
     el.innerHTML = '<div class="wm-card"><div class="d-flex justify-content-between align-items-start"><div><div class="text-muted small">ช่องที่เลือก</div><h5 class="fw-bold mb-0">' + esc(pretty(S.sel)) + '</h5><code>' + esc(S.sel) + '</code></div><button class="btn btn-sm btn-outline-secondary" onclick="wmClear()">✕</button></div>' +
       '<hr><div class="fw-bold small mb-1">สินค้าในช่องนี้ (' + arr.length + ')</div>' +
       (arr.length ? arr.map(function (it) { return '<div class="wm-it"><div class="flex-grow-1"><div class="fw-semibold">' + esc(it.name) + '</div><div class="small text-muted">' + esc(it.code) + ' · คงเหลือ ' + esc(typeof formatNumber === 'function' ? formatNumber(it.stock) : it.stock) + ' ' + esc(it.unit || '') + (tokens(it.location).length > 1 ? ' · อยู่หลายตำแหน่ง' : '') + '</div></div><button class="btn btn-sm btn-outline-danger" onclick="wmRemove(\'' + esc(it.code) + '\',\'' + S.sel + '\')">เอาออก</button></div>'; }).join('') : '<div class="text-muted small mb-2">ช่องว่าง</div>') +
@@ -246,6 +251,84 @@
     var it = findItem(code); if (!it) return;
     var next = tokens(it.location).filter(function (t) { return t.toUpperCase() !== slot.toUpperCase(); });
     saveLoc(it, next).then(function () { index(); drawWorld(); side(); alertBox('เอา "' + esc(it.name) + '" ออกจากช่องแล้ว', 'success'); }).catch(function (e) { alertBox(esc(e.message || e), 'danger'); });
+  };
+
+
+  // ---------- จำลองจัดเรียงตามหมวดหมู่ (ยังไม่บันทึกจริง) ----------
+  var PAL = ['#5fb4f5', '#f59e0b', '#34d399', '#f472b6', '#a78bfa', '#fb7185', '#22d3ee', '#a3e635', '#fb923c', '#60a5fa', '#e879f9', '#2dd4bf', '#facc15', '#94a3b8', '#c084fc', '#4ade80', '#f87171', '#38bdf8'];
+  function slotOrder() {
+    var l = []; S.racks.slice().sort(function (a, b) { return (a.sort - b.sort) || (a.id < b.id ? -1 : 1); }).forEach(function (r) {
+      for (var lv = 1; lv <= r.levels; lv++) for (var sl = 1; sl <= r.slots; sl++) l.push(r.id + '-' + lv + '-' + sl);
+    });
+    return l;
+  }
+  function natCmp(a, b) { return String(a.code).localeCompare(String(b.code), 'en', { numeric: true }); }
+  function simBuild(k, order) {
+    var slots = slotOrder(), items = allItems(), byCat = {};
+    items.forEach(function (it) { var c = String(it.category || '(ไม่มีหมวด)').trim() || '(ไม่มีหมวด)'; (byCat[c] = byCat[c] || []).push(it); });
+    var cats = Object.keys(byCat); cats.sort(function (a, b) { return order === 'name' ? a.localeCompare(b, 'th') : (byCat[b].length - byCat[a].length); });
+    var sim = { k: k, order: order, blocks: [], occ: {}, slotBlock: {}, assign: {}, over: [], hi: null, total: items.length, slotsAll: slots.length }, ptr = 0;
+    cats.forEach(function (c, i) {
+      var list = byCat[c].sort(natCmp), need = Math.ceil(list.length / k), from = ptr, placed = 0;
+      var blk = { cat: c, color: PAL[i % PAL.length], n: list.length, from: slots[from] || null, to: null, slots: 0 }, bi = sim.blocks.length;
+      list.forEach(function (it, j) {
+        var si = from + Math.floor(j / k);
+        if (si >= slots.length) { sim.over.push(it); return; }
+        var code = slots[si]; (sim.occ[code] = sim.occ[code] || []).push(it); sim.slotBlock[code] = bi; sim.assign[it.code] = code; placed++;
+        blk.to = code; blk.slots = si - from + 1;
+      });
+      ptr += need; sim.blocks.push(blk);
+    });
+    sim.used = Math.min(ptr, slots.length);
+    return sim;
+  }
+  function autoK() { var slots = slotOrder().length || 1; return Math.max(1, Math.ceil(allItems().length / (slots * 0.8))); }
+  window.wmSimOpen = function () {
+    if (S.edit) { S.edit = false; }
+    if (!S.racks.length) { alertBox('ยังไม่มีแล็คในผัง — สร้างแล็คก่อนจึงจะจำลองได้', 'warning'); return; }
+    S.sel = ''; S.focus = ''; S.zone = 'all'; S.q = ''; S.sim = simBuild(autoK(), 'count'); render();
+  };
+  window.wmSimSet = function (k, order) { var kk = Math.max(1, Math.min(50, Number(k) || 1)); S.sim = simBuild(kk, order || S.sim.order); S.sel = ''; drawWorld(); side(); };
+  window.wmSimHi = function (i) { S.sim.hi = (S.sim.hi === i ? null : i); drawWorld(); side(); };
+  window.wmSimCancel = function () { S.sim = null; S.sel = ''; render(); };
+  function slotLabel(code) { var m = code.match(TOKEN); if (!m) return code; var r = rackById(m[1]); return (r ? r.name : m[1]) + ' ชั้น ' + m[2] + ' ช่อง ' + m[3]; }
+  function simSide(el) {
+    var sm = S.sim, fmt = function (n) { return Number(n).toLocaleString('en-US'); };
+    var util = Math.round(sm.used * 100 / sm.slotsAll);
+    var h = '<div class="wm-card"><div class="d-flex justify-content-between align-items-start"><h6 class="fw-bold mb-1"><i class="fas fa-flask me-1" style="color:#38bdf8"></i>โหมดจำลอง (ยังไม่บันทึกจริง)</h6></div>' +
+      '<div class="small text-muted mb-2">จัดเรียงสินค้า ' + fmt(sm.total) + ' รายการ ตามหมวดหมู่ในระบบ เรียงต่อกันตามแล็ค → ชั้น → ช่อง</div>' +
+      '<div class="d-flex gap-2 align-items-end flex-wrap mb-2"><label class="small fw-bold">สินค้าต่อช่อง<input type="number" min="1" max="50" value="' + sm.k + '" class="form-control form-control-sm" style="width:90px" onchange="wmSimSet(this.value)"></label>' +
+      '<label class="small fw-bold">เรียงหมวด<select class="form-select form-select-sm" onchange="wmSimSet(' + sm.k + ',this.value)"><option value="count"' + (sm.order === 'count' ? ' selected' : '') + '>มากไปน้อย</option><option value="name"' + (sm.order === 'name' ? ' selected' : '') + '>ตามชื่อ ก-ฮ</option></select></label></div>' +
+      '<div class="small mb-2">ใช้ช่อง <b>' + fmt(sm.used) + '</b> จาก ' + fmt(sm.slotsAll) + ' (' + util + '%)' + (sm.over.length ? ' <span style="color:#f87171"><b>· ไม่พอที่วาง ' + sm.over.length + ' รายการ</b> เพิ่มสินค้าต่อช่องหรือเพิ่มช่อง</span>' : '') + '</div>' +
+      '<div class="wm-blocks">' + sm.blocks.map(function (b, i) { return '<div class="wm-blk' + (sm.hi === i ? ' on' : '') + '" onclick="wmSimHi(' + i + ')"><i class="lg" style="background:' + b.color + '"></i><div class="flex-grow-1"><b>' + esc(b.cat) + '</b> <span class="text-muted">' + b.n + ' รายการ · ' + b.slots + ' ช่อง</span><div class="small text-muted">' + (b.from ? esc(slotLabel(b.from)) + ' → ' + esc(slotLabel(b.to || b.from)) : 'ไม่มีที่วาง') + '</div></div></div>'; }).join('') + '</div>' +
+      '<div id="wmSimAsk"></div><div class="d-flex gap-2 mt-3 flex-wrap"><button class="btn btn-outline-secondary btn-sm" onclick="wmSimCancel()">ยกเลิกการจำลอง</button><button class="btn btn-success btn-sm fw-bold" onclick="wmSimAskApply()">ใช้ผังนี้ (บันทึกจริง)</button></div></div>';
+    if (S.sel && sm.occ[S.sel]) {
+      h += '<div class="wm-card mt-2"><div class="fw-bold">' + esc(slotLabel(S.sel)) + '</div><div class="small text-muted mb-1">หมวด ' + esc(sm.blocks[sm.slotBlock[S.sel]].cat) + ' · ' + sm.occ[S.sel].length + ' รายการ</div>' + sm.occ[S.sel].map(function (it) { return '<div class="wm-it"><div class="flex-grow-1">' + esc(it.name) + '<div class="small text-muted">' + esc(it.code) + '</div></div></div>'; }).join('') + '</div>';
+    }
+    el.innerHTML = h;
+  }
+  window.wmSimAskApply = function () {
+    var sm = S.sim, n = Object.keys(sm.assign).filter(function (c) { var it = findItem(c); return it && !tokens(it.location).some(function (t) { return t.toUpperCase() === sm.assign[c]; }); }).length;
+    var box = $('wmSimAsk'); if (!box) return;
+    if (!n) { box.innerHTML = '<div class="alert alert-info py-2 mt-2 small">ทุกรายการอยู่ตามผังนี้อยู่แล้ว</div>'; return; }
+    box.innerHTML = '<div class="alert alert-warning py-2 mt-2 small"><b>จะบันทึกตำแหน่งให้ ' + n + ' รายการ</b><br>ตำแหน่งในผังเดิมของสินค้าเหล่านั้นจะถูกแทนที่ (ข้อความตำแหน่งแบบเดิมที่ไม่ใช่รหัสผังจะยังอยู่) ใช้เวลาประมาณ ' + Math.max(1, Math.ceil(n / 90)) + ' นาที อย่าปิดหน้านี้<div class="mt-2 d-flex gap-2"><button class="btn btn-danger btn-sm fw-bold" onclick="wmSimApply()">ยืนยันบันทึก</button><button class="btn btn-outline-secondary btn-sm" onclick="document.getElementById(\'wmSimAsk\').innerHTML=\'\'">ยกเลิก</button></div></div>';
+  };
+  window.wmSimApply = function () {
+    var sm = S.sim, jobs = [];
+    Object.keys(sm.assign).forEach(function (c) {
+      var it = findItem(c); if (!it) return; var slot = sm.assign[c];
+      var keep = tokens(it.location).filter(function (t) { return !TOKEN.test(t.toUpperCase()); });
+      if (tokens(it.location).length === keep.length + 1 && tokens(it.location).some(function (t) { return t.toUpperCase() === slot; })) return;
+      jobs.push({ it: it, toks: keep.concat([slot]) });
+    });
+    var box = $('wmSimAsk'), total = jobs.length, done = 0, fail = 0;
+    var tick = function () { if (box) box.innerHTML = '<div class="alert alert-info py-2 mt-2 small">กำลังบันทึก ' + (done + fail) + ' / ' + total + (fail ? ' (ล้มเหลว ' + fail + ')' : '') + '</div>'; };
+    tick();
+    var worker = function () { if (!jobs.length) return Promise.resolve(); var j = jobs.shift(); return saveLoc(j.it, j.toks).then(function () { done++; }).catch(function () { fail++; }).then(function () { tick(); return worker(); }); };
+    Promise.all([worker(), worker(), worker()]).then(function () {
+      S.sim = null; S.sel = ''; index(); render();
+      alertBox('บันทึกตำแหน่งแล้ว ' + done + ' รายการ' + (fail ? ' · ล้มเหลว ' + fail + ' รายการ (ลองกดจำลองแล้วใช้ผังอีกครั้งเพื่อทำซ้ำเฉพาะที่ค้าง)' : ''), fail ? 'warning' : 'success');
+    });
   };
 
   // ---------- ตัวจัดการแล็ค ----------
