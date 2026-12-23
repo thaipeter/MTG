@@ -108,7 +108,6 @@
       '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><div><h3 class="fw-bold mb-1"><i class="fas fa-cubes me-2" style="color:#38bdf8"></i>ผังคลัง</h3><p class="text-muted small mb-0">กำหนดตำแหน่งจัดเก็บ: แล็ค · ชั้น · ช่อง — หมุนดูได้ คลิกช่องเพื่อดูหรือวางสินค้า</p></div>' +
       '<div class="d-flex gap-2 flex-wrap"><button class="btn btn-outline-info btn-sm" onclick="wmSimOpen()"><i class="fas fa-flask me-1"></i>จำลองจัดตามหมวดหมู่</button><button class="btn btn-outline-info btn-sm" onclick="wmToggleCap()"><i class="fas fa-box-open me-1"></i>จำนวนต่อกล่อง</button><button class="btn btn-outline-secondary btn-sm" id="wmEditBtn" onclick="wmToggleEdit()"><i class="fas fa-sliders-h me-1"></i>จัดการแล็ค</button></div></div>' +
       '<div id="wmAlert"></div><div id="wmBody"></div>';
-    window.addEventListener('resize', function () { if ($('warehouseMap') && $('warehouseMap').classList.contains('active')) fit(); });
   }
 
   window.wmToggleEdit = function () { S.edit = !S.edit; S.capMode = false; render(); };
@@ -344,7 +343,11 @@
   window.wmTurn = function (d) { S.rot = ((S.rot + d + 180) % 360 + 360) % 360 - 180; var r = document.querySelector('#warehouseMap .wm-ctl input[type=range]'); if (r) r.value = S.rot; fit(); };
   window.wmReset = function () { flyId++; S.tgt = null; S.rot = -24; S.tilt = 56; S.zoom = 1; if (S.sim) S.sim.hi = null; render(); };
   function bindDrag() {
-    var st = $('wmStage'); if (!st) return; var down = null, moved = false, raf = 0;
+    var st = $('wmStage'); if (!st) return;
+    // กรอบเปลี่ยนขนาด (ย่อ/ขยายหน้าต่าง, Ctrl -/+, พับเมนู) → ปรับผังให้พอดีเอง
+    if (S.ro) S.ro.disconnect();
+    if (window.ResizeObserver) { S.ro = new ResizeObserver(function () { if (st.clientWidth) { fit(); tip(); } }); S.ro.observe(st); } else window.onresize = function () { fit(); };
+    var down = null, moved = false, raf = 0;
     st.addEventListener('pointerdown', function (e) { flyId++; down = { x: e.clientX, y: e.clientY, rot: S.rot, tilt: S.tilt }; moved = false; });
     window.addEventListener('pointermove', function (e) { if (!down) return; var dx = e.clientX - down.x, dy = e.clientY - down.y; if (Math.abs(dx) + Math.abs(dy) > 6) moved = true; if (!moved) return; var r = down.rot + dx * 0.9; r = ((r + 180) % 360 + 360) % 360 - 180; S.rot = r; S.tilt = Math.max(15, Math.min(85, down.tilt - dy * 0.3)); if (!raf) raf = requestAnimationFrame(function () { raf = 0; fit(); }); });
     window.addEventListener('pointerup', function () { down = null; setTimeout(function () { moved = false; }, 0); });

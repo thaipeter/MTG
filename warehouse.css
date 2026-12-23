@@ -7,16 +7,16 @@
 #warehouseMap .wm-chip{border:1px solid var(--border-color,#334155);background:transparent;color:inherit;border-radius:999px;padding:5px 14px;cursor:pointer}
 #warehouseMap .wm-chip.on{background:#38bdf8;border-color:#38bdf8;color:#04243a;font-weight:700}
 #warehouseMap .wm-focus{margin-bottom:8px}
-#warehouseMap .wm-grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start}
+#warehouseMap .wm-grid{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,24vw,460px);gap:14px;align-items:start}
 @media (max-width:991px){#warehouseMap .wm-grid{grid-template-columns:1fr}}
 #warehouseMap .wm-stagewrap{min-width:0;position:relative}
-#warehouseMap .wm-tip{position:absolute;left:10px;top:10px;z-index:6;width:min(300px,70%);max-height:420px;overflow:auto;color:#f8fafc;background:rgba(15,23,42,.94);border:1px solid #fde047;border-radius:10px;padding:10px 12px;font-size:.9rem;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+#warehouseMap .wm-tip{position:absolute;left:10px;top:10px;z-index:6;width:min(300px,70%);max-height:calc(var(--wmh) - 80px);overflow:auto;color:#f8fafc;background:rgba(15,23,42,.94);border:1px solid #fde047;border-radius:10px;padding:10px 12px;font-size:.9rem;box-shadow:0 6px 20px rgba(0,0,0,.4)}
 #warehouseMap .wm-tipit{padding:5px 0;border-top:1px solid #334155;margin-top:5px}
 #warehouseMap .selbox .f{background:rgba(253,224,71,.22);outline:2px solid #fde047;pointer-events:none}
 #warehouseMap .wm-c.selbox{pointer-events:none}
 #warehouseMap .box .f.t::after,#warehouseMap .box .f.fr::after,#warehouseMap .box .f.bk::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent calc(100% - 6px),rgba(2,6,23,.55) 0) 0 0/30px 100%;pointer-events:none}
 #warehouseMap .shelf .f.t::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent calc(100% - 1px),rgba(255,255,255,.22) 0) 0 0/30px 100%;pointer-events:none}
-#warehouseMap .wm-stage{position:relative;height:540px;overflow:hidden;border-radius:14px;border:1px solid var(--border-color,#334155);background:radial-gradient(ellipse at 50% 35%,#16223d 0%,#0b1226 70%);perspective:1900px;cursor:grab;touch-action:pan-y;user-select:none}
+#warehouseMap .wm-stage{position:relative;height:var(--wmh);overflow:hidden;border-radius:14px;border:1px solid var(--border-color,#334155);background:radial-gradient(ellipse at 50% 35%,#16223d 0%,#0b1226 70%);perspective:1900px;cursor:grab;touch-action:pan-y;user-select:none}
 #warehouseMap .wm-stage:active{cursor:grabbing}
 #warehouseMap .wm-world{will-change:transform;position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d}
 #warehouseMap .wm-origin{position:absolute;left:0;top:0;transform-style:preserve-3d}
@@ -63,7 +63,7 @@
 #warehouseMap .box.cat .f.rt,#warehouseMap .box.cat .f.lf{background:var(--cs)}
 #warehouseMap .box.cat.dim .f{background:#2c3a57}#warehouseMap .box.cat.dim .f.t{background:#3a4a6b}
 #warehouseMap .box.cat.hit .f{background:#f2503f}
-#warehouseMap .wm-blocks{max-height:360px;overflow:auto;margin-top:6px}
+#warehouseMap .wm-blocks{max-height:max(240px,calc(var(--wmh) - 190px));overflow:auto;margin-top:6px}
 #warehouseMap .wm-blk{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:8px;cursor:pointer}
 #warehouseMap .wm-blk:hover,#warehouseMap .wm-blk.on{background:rgba(56,189,248,.14)}
 #warehouseMap .wm-blk .lg{margin-top:5px;flex:0 0 12px}
@@ -73,7 +73,7 @@
 #warehouseMap .wm-tip .wm-cap input{background:#1E293B;color:#F8FAFC}
 #warehouseMap .wm-cap input.saved{border-color:#22c55e;box-shadow:0 0 0 2px rgba(34,197,94,.35)}
 #warehouseMap .wm-rack.off .f{opacity:.07}#warehouseMap .wm-rack.off,#warehouseMap .wm-rack.off *{pointer-events:none}#warehouseMap .wm-rack.off .wm-lbl{opacity:.25}
-#warehouseMap .wm-all{position:absolute;left:10px;top:490px;z-index:6}
+#warehouseMap .wm-all{position:absolute;left:10px;top:calc(var(--wmh) - 48px);z-index:6}
 #warehouseMap .wm-items{max-height:240px;overflow:auto;margin:4px 0 8px;border-left:2px solid var(--border-color,#334155);padding-left:6px}
 #warehouseMap .wm-go{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:none;border:0;color:inherit;padding:6px 8px;border-radius:8px;font-size:.88rem}
 #warehouseMap .wm-go .tx{min-width:0;flex:1}#warehouseMap .wm-go .tx span{display:block;font-size:.78rem;opacity:.75}
@@ -86,3 +86,6 @@
 #warehouseMap .wm-pic.big{width:100%;height:170px;margin:2px 0 8px;background:#0b1220}#warehouseMap .wm-pic.big img{object-fit:contain}
 #warehouseMap .wm-pic.none{cursor:default;border-style:dashed}#warehouseMap .wm-pic.big.none{height:44px;color:#cbd5e1;font-size:.85rem;cursor:pointer}
 #warehouseMap .wm-pic.big.none:empty::after{content:'โหลดรูปไม่ได้'}
+/* ผังเต็มจอ: สูงตามหน้าต่าง กว้างเต็มพื้นที่ */
+#warehouseMap{--wmh:clamp(340px,calc(100vh - 300px),1600px)}
+.page-content:has(#warehouseMap.active){max-width:none!important}
