@@ -75,7 +75,14 @@
 #warehouseMap .wm-rack.off .f{opacity:.07}#warehouseMap .wm-rack.off,#warehouseMap .wm-rack.off *{pointer-events:none}#warehouseMap .wm-rack.off .wm-lbl{opacity:.25}
 #warehouseMap .wm-all{position:absolute;left:10px;top:490px;z-index:6}
 #warehouseMap .wm-items{max-height:240px;overflow:auto;margin:4px 0 8px;border-left:2px solid var(--border-color,#334155);padding-left:6px}
-#warehouseMap .wm-go{display:block;width:100%;text-align:left;background:none;border:0;color:inherit;padding:6px 8px;border-radius:8px;font-size:.88rem}
-#warehouseMap .wm-go span{display:block;font-size:.78rem;opacity:.75}
+#warehouseMap .wm-go{display:flex;gap:8px;align-items:center;width:100%;text-align:left;background:none;border:0;color:inherit;padding:6px 8px;border-radius:8px;font-size:.88rem}
+#warehouseMap .wm-go .tx{min-width:0;flex:1}#warehouseMap .wm-go .tx span{display:block;font-size:.78rem;opacity:.75}
+#warehouseMap .wm-go .th{flex:0 0 38px;height:38px;border-radius:6px;overflow:hidden;background:rgba(148,163,184,.15)}#warehouseMap .wm-go .th img{width:100%;height:100%;object-fit:cover;display:block}
 #warehouseMap .wm-go:hover,#warehouseMap .wm-go:focus-visible{background:rgba(56,189,248,.14)}
 #warehouseMap .wm-go.on{background:rgba(253,224,71,.18);box-shadow:inset 3px 0 0 #fde047}
+#warehouseMap .wm-tipit.row2{display:flex;gap:10px;align-items:flex-start}#warehouseMap .wm-tiptx{min-width:0;flex:1}
+#warehouseMap .wm-pic{flex:0 0 56px;width:56px;height:56px;padding:0;border:1px solid #475569;border-radius:8px;overflow:hidden;background:rgba(148,163,184,.15);cursor:zoom-in;display:block}
+#warehouseMap .wm-pic img{width:100%;height:100%;object-fit:cover;display:block}
+#warehouseMap .wm-pic.big{width:100%;height:170px;margin:2px 0 8px;background:#0b1220}#warehouseMap .wm-pic.big img{object-fit:contain}
+#warehouseMap .wm-pic.none{cursor:default;border-style:dashed}#warehouseMap .wm-pic.big.none{height:44px;color:#cbd5e1;font-size:.85rem;cursor:pointer}
+#warehouseMap .wm-pic.big.none:empty::after{content:'โหลดรูปไม่ได้'}

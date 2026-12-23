@@ -4,7 +4,7 @@
 (function () {
   var CW = 30, DEP = 54, LH = 66, POST = 4;      // กว้างต่อช่อง, ลึก, สูงต่อชั้น (หน่วยพิกเซลในฉาก)
   var PER_PAGE = 6;                               // จำนวนแล็คที่วาดพร้อมกัน
-  var S = window._wm = { racks: [], loaded: false, zone: 'all', focus: '', q: '', sel: '', rot: -24, tilt: 56, zoom: 1, edit: false, page: 0, occ: {}, legacy: 0, pick: null, built: false, sim: null, rpos: {}, caps: {}, capsOk: false, capMode: false, capQ: '', capCat: '', tgt: null, bd: null };
+  var S = window._wm = { racks: [], loaded: false, zone: 'all', focus: '', q: '', sel: '', rot: -24, tilt: 56, zoom: 1, edit: false, page: 0, occ: {}, legacy: 0, pick: null, built: false, sim: null, rpos: {}, caps: {}, capsOk: false, capMode: false, capQ: '', capCat: '', tgt: null, bd: null, it: '' };
   function O() { return S.sim ? S.sim.occ : S.occ; }
 
   function $(id) { return document.getElementById(id); }
@@ -214,18 +214,26 @@
     d.innerHTML = cube((sl - 1) * CW + 1, 2, z + 3, CW - 2, DEP - 4, LH - 8, 'selbox');
     og.appendChild(d);
   }
+  // รูปสินค้า: big = รูปใหญ่ (ตัวที่กดเลือก), ไม่ big = รูปย่อ
+  function pic(it, big) {
+    var f = big ? window.getFullImgUrl : window.getProxyImgUrl, u = it.imageUrl && typeof f === 'function' ? f(it.imageUrl) : (it.imageUrl && it.imageUrl !== '-' ? String(it.imageUrl).split(',')[0].trim() : '');
+    if (!u) return big ? '<button type="button" class="wm-pic big none" data-pic="' + esc(it.code) + '" onclick="wmPic(this)">ยังไม่มีรูป กดเพื่อเพิ่ม</button>' : '<span class="wm-pic none" aria-hidden="true"></span>';
+    return '<button type="button" class="wm-pic' + (big ? ' big' : '') + '" data-pic="' + esc(it.code) + '" onclick="wmPic(this)" title="กดดูรูปใหญ่"><img src="' + esc(u) + '" alt="' + esc(it.name) + '" onerror="this.parentNode.classList.add(\'none\');this.remove()"></button>';
+  }
+  window.wmPic = function (el) { var it = findItem(el.getAttribute('data-pic')); if (it && typeof viewItemImage === 'function') viewItemImage(it.code, isTool(it) ? 'tool' : 'item', it.name); };
   function tip() {
     var t = $('wmTip'); if (!t) return;
     if (!S.sel) { t.style.display = 'none'; return; }
     var arr = O()[S.sel] || [], sm = S.sim;
     var cat = sm && sm.slotBlock[S.sel] != null ? sm.blocks[sm.slotBlock[S.sel]] : null;
     t.style.display = 'block';
+    if (S.it) arr = arr.slice().sort(function (a, b) { return (b.code === S.it) - (a.code === S.it); });
     // วางกล่องข้อมูลฝั่งตรงข้ามกับช่องที่เลือก จะได้ไม่บังกัน
     var sf = document.querySelector('#wmSel .f'), sr = $('wmStage').getBoundingClientRect(), right = false;
     if (sf) { var q = sf.getBoundingClientRect(); right = (q.left + q.right) / 2 < sr.left + sr.width / 2; }
     t.style.left = right ? 'auto' : '10px'; t.style.right = right ? '10px' : 'auto';
     t.innerHTML = '<div class="d-flex justify-content-between align-items-start"><div><div class="fw-bold">' + esc(pretty(S.sel)) + '</div>' + (cat ? '<div class="small" style="color:' + cat.color + '">หมวด ' + esc(cat.cat) + '</div>' : '') + '</div><button class="btn btn-sm btn-outline-secondary py-0" onclick="wmClear()">✕</button></div>' +
-      (arr.length ? arr.map(function (it) { return '<div class="wm-tipit"><div class="fw-semibold">' + esc(it.name) + '</div><div class="small text-muted">' + esc(it.code) + ' · คงเหลือ ' + esc(typeof formatNumber === 'function' ? formatNumber(it.stock) : it.stock) + ' ' + esc(it.unit || '') + '</div>' + (boxNote(it, S.sel) ? '<div class="small">' + boxNote(it, S.sel) + '</div>' : '') + capInput(it) + '</div>'; }).join('') : '<div class="small text-muted mt-1">ช่องว่าง</div>');
+      (arr.length ? arr.map(function (it) { var big = arr.length === 1 || it.code === S.it; return '<div class="wm-tipit' + (big ? '' : ' row2') + '">' + pic(it, big) + '<div class="wm-tiptx"><div class="fw-semibold">' + esc(it.name) + '</div><div class="small text-muted">' + esc(it.code) + ' · คงเหลือ ' + esc(typeof formatNumber === 'function' ? formatNumber(it.stock) : it.stock) + ' ' + esc(it.unit || '') + '</div>' + (boxNote(it, S.sel) ? '<div class="small">' + boxNote(it, S.sel) + '</div>' : '') + capInput(it) + '</div></div>'; }).join('') : '<div class="small text-muted mt-1">ช่องว่าง</div>');
   }
   function drawWorld() {
     var world = $('wmWorld'); if (!world) return;
@@ -293,12 +301,16 @@
     if (!l.length) { alertBox('"' + esc(it.name) + '" ยังไม่มีตำแหน่งในผัง', 'info'); return; }
     alertBox('');
     if (S.sim) S.sim.hi = S.sim.slotBlock[l[0]];
-    var rk = l[0].split('-')[0]; goTo(l.filter(function (c) { return c.split('-')[0] === rk; }), l[0]);
+    var rk = l[0].split('-')[0]; S.it = it.code; goTo(l.filter(function (c) { return c.split('-')[0] === rk; }), l[0]); var tp = $('wmTip'); if (tp) tp.scrollTop = 0;
   };
-  window.wmShowAll = function () { if (S.sim) S.sim.hi = null; goTo(null, ''); };
+  window.wmShowAll = function () { S.it = ''; if (S.sim) S.sim.hi = null; goTo(null, ''); };
+  function thumb(it) {
+    var u = it.imageUrl && typeof getProxyImgUrl === 'function' ? getProxyImgUrl(it.imageUrl) : '';
+    return '<span class="th">' + (u ? '<img loading="lazy" decoding="async" src="' + esc(u) + '" alt="" onerror="this.remove()">' : '') + '</span>';
+  }
   function goRow(it) {
-    var l = slotsOf(it), on = S.sel && l.indexOf(S.sel) >= 0;
-    return '<button type="button" class="wm-go' + (on ? ' on' : '') + '" data-go="' + esc(it.code) + '" onclick="wmGo(this)"><b>' + esc(it.name) + '</b><span>' + esc(it.code) + ' · ' + (l.length ? esc(pretty(l[0])) + (l.length > 1 ? ' (+' + (l.length - 1) + ' ช่อง)' : '') : 'ยังไม่มีตำแหน่ง') + '</span></button>';
+    var l = slotsOf(it), on = S.it ? S.it === it.code : (S.sel && l.indexOf(S.sel) >= 0);
+    return '<button type="button" class="wm-go' + (on ? ' on' : '') + '" data-go="' + esc(it.code) + '" onclick="wmGo(this)">' + thumb(it) + '<span class="tx"><b>' + esc(it.name) + '</b><span>' + esc(it.code) + ' · ' + (l.length ? esc(pretty(l[0])) + (l.length > 1 ? ' (+' + (l.length - 1) + ' ช่อง)' : '') : 'ยังไม่มีตำแหน่ง') + '</span></span></button>';
   }
   function hitList() {
     var q = S.q.trim().toLowerCase(); if (!q) return '';
@@ -354,7 +366,7 @@
   function pretty(code) { var m = code.match(TOKEN); if (!m) return code; var r = rackById(m[1]); return (r ? r.name : 'แล็ค ' + m[1]) + ' · ชั้น ' + m[2] + ' · ช่อง ' + m[3]; }
   window.wmSlot = function (code) {
     if (S.pick) { var it = S.pick; S.pick = null; place(it, code); return; }
-    S.sel = code; showSel(); tip(); side();
+    S.it = ''; S.sel = code; showSel(); tip(); side();
   };
   function side() {
     var el = $('wmSide'); if (!el) return;
@@ -376,7 +388,7 @@
       '<hr><div class="fw-bold small mb-1">วางสินค้าเข้าช่องนี้</div>' + pickBox(S.sel) + '</div>';
     bindPick();
   };
-  window.wmClear = function () { S.sel = ''; showSel(); tip(); side(); };
+  window.wmClear = function () { S.it = ''; S.sel = ''; showSel(); tip(); side(); };
   window.wmJump = function (code) { goTo([code], code); };
 
   // ช่องค้นหาสินค้าเพื่อวาง
