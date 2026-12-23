@@ -5668,7 +5668,8 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
         const _PART_REQ_FNS = ['webSubmitPartRequest', 'webGetMyPartRequests', 'webListPartRequests', 'webUpdatePartRequest'];
         const _STOCK_API_FNS = ['webApiKeyList', 'webApiKeyCreate', 'webApiKeyRevoke'];
         const _NOTES_FNS = ['webNotesList', 'webNotesAdd', 'webNotesUpdate', 'webNotesDelete', 'webNotesSetPhoto', 'webNotesDeletePhoto', 'webNotesClearDone', 'webNotesMarkImported', 'webNotesSetThumb', 'webFileImportCheck', 'webFileImportRecord', 'webFileImportList', 'webRackList', 'webRackSave', 'webRackDelete'];
-        function _gasUrlFor(fn, base) { if (_NOTES_FNS.indexOf(fn) !== -1) return String(base).replace(/\/api$/, '/notes-api'); return _PART_REQ_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/part-request') : (_STOCK_API_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/stock-api') : base); }
+        const _BOX_FNS = ['webBoxCapList', 'webBoxCapSave'];
+        function _gasUrlFor(fn, base) { if (_BOX_FNS.indexOf(fn) !== -1) return String(base).replace(/\/api$/, '/box-api'); if (_NOTES_FNS.indexOf(fn) !== -1) return String(base).replace(/\/api$/, '/notes-api'); return _PART_REQ_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/part-request') : (_STOCK_API_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/stock-api') : base); }
 
         const isGAS = (typeof google !== 'undefined' && google.script && google.script.run && typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:');
         window.isGAS = isGAS;
@@ -5761,7 +5762,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                 // (เรียกซ้ำกี่ครั้งก็ไม่เปลี่ยนข้อมูล) จึงข้ามระบบกันซ้ำไปเลย ฝั่ง backend จะไม่เสียเวลา
                 // stringify/cache ข้อมูลก้อนใหญ่โดยไม่จำเป็น — ผลคือคำสั่งอ่านข้อมูลไม่ช้าขึ้นแม้แต่นิดเดียว
                 const READ_ONLY_FNS = [
-                    'getInventoryData', 'webNotesList', 'webFileImportCheck', 'webFileImportList', 'webRackList', 'webGetStockLevels', 'getLoginUsers', 'webGetNotes',
+                    'getInventoryData', 'webNotesList', 'webFileImportCheck', 'webFileImportList', 'webRackList', 'webBoxCapList', 'webGetStockLevels', 'getLoginUsers', 'webGetNotes',
                     'getUserHistory', 'webGetNextCode', 'webGetStockTakeProgress', 'webGetStockTakeReport',
                     'webGetStockTakeDiffs', 'webGetItemRecentWithdraws', 'webGetMyRetroWithdraws',
                     'webGetMyPendingRetroWithdraws', 'webGetPendingWebRequests', 'webGetMyPendingRequests',
