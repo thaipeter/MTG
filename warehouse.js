@@ -259,10 +259,14 @@
     G.sel = null; if (!G.gl) return;
     var m = S.sel && S.sel.match(TOKEN), p = m && S.rpos[m[1]], w = $('wmWorld');
     if (p && w && w._ext) {
-      var f = new Mesh(), l = new Mesh(), Yl = [253, 224, 71], x = (m[3] - 1) * CW - w._ext.w / 2, y = p[1] + 2 - w._ext.d / 2, z = Z0 + (m[2] - 1) * LH + .5, d = DEP - 4, h = BH + 5, e = 1.1;
-      f.box(x, y, z, CW, d, h, Yl);
-      [0, d].forEach(function (a) { [0, h].forEach(function (b) { l.box(x - e / 2, y + a - e / 2, z + b - e / 2, CW + e, e, e, Yl, 0, Yl); }); });
-      [0, CW].forEach(function (a) { [0, h].forEach(function (b) { l.box(x + a - e / 2, y - e / 2, z + b - e / 2, e, d + e, e, Yl, 0, Yl); }); [0, d].forEach(function (b) { l.box(x + a - e / 2, y + b - e / 2, z, e, e, h, Yl, 0, Yl); }); });
+      var f = new Mesh(), l = new Mesh(), RD = [235, 20, 30], x = (m[3] - 1) * CW - w._ext.w / 2, y = p[1] + 2 - w._ext.d / 2, z = Z0 + (m[2] - 1) * LH + .5, d = DEP - 4, h = BH + 5;
+      f.box(x, y, z, CW, d, h, RD);
+      // เส้นขาวหนารองหลัง แล้วทับด้วยแดง: เห็นชัดบนกล่องทุกสี
+      [[3.6, [255, 255, 255]], [2.2, RD]].forEach(function (g) {
+        var e = g[0], c = g[1], bar = function (a, b, k, A, B, K) { l.box(a - e / 2, b - e / 2, k - e / 2, A + e, B + e, K + e, c, 0, c); };
+        [0, d].forEach(function (a) { [0, h].forEach(function (b) { bar(x, y + a, z + b, CW, 0, 0); }); });
+        [0, CW].forEach(function (a) { [0, h].forEach(function (b) { bar(x + a, y, z + b, 0, d, 0); }); [0, d].forEach(function (b) { bar(x + a, y + b, z, 0, 0, h); }); });
+      });
       G.sel = { f: buf(f), l: buf(l) };
     }
     paint();
