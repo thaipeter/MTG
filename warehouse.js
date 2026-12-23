@@ -200,7 +200,9 @@
     var x1 = x * Math.cos(v.r) - y * Math.sin(v.r), y1 = x * Math.sin(v.r) + y * Math.cos(v.r), f = 1900 / (1900 - (y1 * Math.sin(v.t) + z * Math.cos(v.t)));
     return [st.clientWidth / 2 + (x1 * v.sc + v.tx) * f, st.clientHeight / 2 + ((y1 * Math.cos(v.t) - z * Math.sin(v.t)) * v.sc + v.ty) * f];
   }
-  S.slotRect = function (code) { var m = code.match(TOKEN), p = S.rpos[m[1]], x = (m[3] - 1) * CW, z = Z0 + (m[2] - 1) * LH, o = [1e9, 1e9, -1e9, -1e9]; [x, x + CW].forEach(function (a) { [p[1] + 3, p[1] + DEP - 3].forEach(function (b) { [z, z + BH].forEach(function (c) { var q = proj(a, b, c); o = [Math.min(o[0], q[0]), Math.min(o[1], q[1]), Math.max(o[2], q[0]), Math.max(o[3], q[1])]; }); }); }); return o; };
+  // ช่อง 1 อยู่ซ้ายมือเสมอเมื่อยืนหน้าแล็ค: ฝั่งที่หันหลังให้จึงนับกลับทาง
+  function slotX(id, sl) { var p = S.rpos[id], r = rackById(id); return (p && p[2] < 0 && r ? r.slots - sl : sl - 1) * CW; }
+  S.slotRect = function (code) { var m = code.match(TOKEN), p = S.rpos[m[1]], x = slotX(m[1], +m[3]), z = Z0 + (m[2] - 1) * LH, o = [1e9, 1e9, -1e9, -1e9]; [x, x + CW].forEach(function (a) { [p[1] + 3, p[1] + DEP - 3].forEach(function (b) { [z, z + BH].forEach(function (c) { var q = proj(a, b, c); o = [Math.min(o[0], q[0]), Math.min(o[1], q[1]), Math.max(o[2], q[0]), Math.max(o[3], q[1])]; }); }); }); return o; };
   function slotState(code, hits) {
     var arr = O()[code]; if (!arr || !arr.length) return '';
     if (hits[code]) return 'hit';
@@ -234,7 +236,7 @@
       m.box(ox, yf, z - SH, W, 5, SH - 3, STEEL); m.box(ox, oy, z - SH, 5, DEP, SH - 3, STEEL); m.box(ox + W - 5, oy, z - SH, 5, DEP, SH - 3, STEEL);
       if (!paired) m.box(ox, fc > 0 ? oy : oy + DEP - 5, z - SH, W, 5, SH - 3, STEEL);
       for (var sl = 1; sl <= r.slots; sl++) {
-        var code = r.id + '-' + lv + '-' + sl, id = G.codes.push(code) - 1, x = ox + (sl - 1) * CW, arr = O()[code], n = arr ? arr.length : 0;
+        var code = r.id + '-' + lv + '-' + sl, id = G.codes.push(code) - 1, x = ox + slotX(r.id, sl), arr = O()[code], n = arr ? arr.length : 0;
         // แผ่นไม้ดำขอบแดง (แบ่งตามช่องเพื่อให้คลิกช่องว่างได้)
         m.box(x, oy, z - 3, CW, DEP, 3, RED, id, sl % 2 ? BLACK : sh(BLACK, 1.18));
         if (!n) continue;
@@ -261,7 +263,7 @@
     G.sel = null; if (!G.gl) return;
     var m = S.sel && S.sel.match(TOKEN), p = m && S.rpos[m[1]], w = $('wmWorld');
     if (p && w && w._ext) {
-      var f = new Mesh(), l = new Mesh(), RD = [235, 20, 30], x = (m[3] - 1) * CW - w._ext.w / 2, y = p[1] + 2 - w._ext.d / 2, z = Z0 + (m[2] - 1) * LH + .5, d = DEP - 4, h = BH + 5;
+      var f = new Mesh(), l = new Mesh(), RD = [235, 20, 30], x = slotX(m[1], +m[3]) - w._ext.w / 2, y = p[1] + 2 - w._ext.d / 2, z = Z0 + (m[2] - 1) * LH + .5, d = DEP - 4, h = BH + 5;
       f.box(x, y, z, CW, d, h, RD);
       // เส้นขาวหนารองหลัง แล้วทับด้วยแดง: เห็นชัดบนกล่องทุกสี
       [[3.6, [255, 255, 255]], [2.2, RD]].forEach(function (g) {
@@ -324,8 +326,9 @@
     S.rpos = {}; var AISLE = 130, y = 0, groups = [], ext = { w: 0, d: 0 };
     for (var gi = 0; gi < pageList.length; gi++) {
       var A = pageList[gi], C = pageList[gi + 1];
-      if (C && (A.zone || '') === (C.zone || '')) { groups.push([A, C]); gi++; } else groups.push([A]);
+      if (C && (A.zone || '') === (C.zone || '')) { groups.push([C, A]); gi++; } else groups.push([A]);
     }
+    groups.reverse();   // แล็คแรก (เช่น A1) อยู่หน้าสุด หันหน้าเข้าหาคนดู คู่ของมันอยู่ด้านหลัง
     groups.forEach(function (g, i) {
       if (i) y += AISLE; g.y = y;
       g.forEach(function (r) { S.rpos[r.id] = [0, y, g.length > 1 && r === g[0] ? -1 : 1]; ext.w = Math.max(ext.w, r.slots * CW); y += DEP; });
@@ -345,7 +348,7 @@
       add(frameMesh(g, g.y), g.map(function (r) { return r.id; }));
       g.forEach(function (r) {
         var q = S.rpos[r.id], fc = q[2], W = r.slots * CW; add(rackMesh(r, q[1], fc, g.length > 1), [r.id]);
-        for (var lv = 1; lv <= r.levels; lv++) lb += '<div class="wm-lbl lv" data-r="' + r.id + '" data-fc="' + (g.length > 1 ? fc : 0) + '" data-p="-12,' + (q[1] + (fc > 0 ? DEP - 6 : 6)) + ',' + (Z0 + (lv - 1) * LH + 12) + '">' + lv + '</div>';
+        for (var lv = 1; lv <= r.levels; lv++) lb += '<div class="wm-lbl lv" data-r="' + r.id + '" data-fc="' + (g.length > 1 ? fc : 0) + '" data-p="' + (fc > 0 ? -12 : W + 12) + ',' + (q[1] + (fc > 0 ? DEP - 6 : 6)) + ',' + (Z0 + (lv - 1) * LH + 12) + '">' + lv + '</div>';
         lb += '<div class="wm-lbl rk" data-r="' + r.id + '" data-rack="' + r.id + '" data-p="' + W * (g.length > 1 ? (fc > 0 ? .7 : .3) : .5) + ',' + (q[1] + DEP / 2) + ',' + (Z0 + (r.levels - 1) * LH + BH + 26) + '" title="กดเพื่อดูเฉพาะแล็คนี้">' + esc(r.name) + '</div>';
       });
     });
@@ -361,7 +364,7 @@
     if (wr) list = [wr.id + '-1-1', wr.id + '-' + wr.levels + '-' + wr.slots];
     list.forEach(function (c) {
       var m = c.match(TOKEN), p = m && S.rpos[m[1]]; if (!p) return;
-      var x = p[0] + (m[3] - 1) * CW - w._ext.w / 2, y = p[1] - w._ext.d / 2, z = Z0 + (m[2] - 1) * LH;
+      var x = p[0] + slotX(m[1], +m[3]) - w._ext.w / 2, y = p[1] - w._ext.d / 2, z = Z0 + (m[2] - 1) * LH;
       b = b ? [Math.min(b[0], x), Math.max(b[1], x + CW), Math.min(b[2], y), Math.max(b[3], y + DEP), Math.min(b[4], z), Math.max(b[5], z + LH)] : [x, x + CW, y, y + DEP, z, z + LH];
     });
     if (!b) return null;
