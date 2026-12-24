@@ -4,7 +4,7 @@
 (function () {
   var CW = 30, DEP = 54, LH = 66, POST = 12, Z0 = 26, SH = 11, BH = 36;      // กว้างต่อช่อง, ลึก, สูงต่อชั้น (หน่วยพิกเซลในฉาก)
   var PER_PAGE = 6;                               // จำนวนแล็คที่วาดพร้อมกัน
-  var S = window._wm = { racks: [], loaded: false, zone: 'all', focus: '', q: '', sel: '', rot: -24, tilt: 56, zoom: 1, edit: false, page: 0, occ: {}, legacy: 0, pick: null, built: false, sim: null, rpos: {}, caps: {}, capQ: null, tgt: null, wide: false, bd: null, sh: 0, px: 0, py: 0, it: '' };
+  var S = window._wm = { racks: [], loaded: false, zone: 'all', focus: '', q: '', sel: '', rot: -24, tilt: 56, zoom: 1, edit: false, page: 0, occ: {}, legacy: 0, pick: null, built: false, sim: null, rpos: {}, caps: {}, gone: {}, capQ: null, tgt: null, wide: false, bd: null, sh: 0, px: 0, py: 0, it: '' };
   function O() { return S.sim ? S.sim.occ : S.occ; }
 
   function $(id) { return document.getElementById(id); }
@@ -36,9 +36,37 @@
   }
   // ---------- กล่องนี้ใส่ได้กี่รายการ (ตาราง storage_slot_capacity ผ่าน box-api) ----------
   function loadCaps(cb) {
-    call('webSlotCapList', []).then(function (r) { if (!r || !r.success) throw new Error((r && r.error) || 'ลองใหม่อีกครั้ง'); S.caps = r.caps || {}; cb && cb(); })
+    call('webSlotCapList', []).then(function (r) { if (!r || !r.success) throw new Error((r && r.error) || 'ลองใหม่อีกครั้ง'); S.caps = r.caps || {}; S.gone = {}; (r.removed || []).forEach(function (c) { S.gone[c] = 1; }); cb && cb(); })
       .catch(function (e) { alertBox('โหลดจำนวนรายการต่อกล่องไม่สำเร็จ: ' + esc(e.message || e), 'danger'); cb && cb(); });
   }
+  function noBox(code) { return !!S.gone[code] && !(S.occ[code] || []).length; }
+  function boxBtn(code) {
+    if (noBox(code)) return '<div class="small text-muted mt-1">ช่องนี้ลบกล่องออกแล้ว เหลือแต่ชั้นว่าง</div><button type="button" class="btn btn-outline-primary wm-fillbtn" onclick="wmBox(false)">ใส่กล่องกลับ</button>';
+    return '<button type="button" class="wm-delbox" onclick="wmBox(true)">ลบกล่อง</button>';
+  }
+  window.wmBox = function (del) {
+    var code = S.sel, m = code && code.match(TOKEN), r = m && rackById(m[1]); if (!r) return;
+    if (del && (S.occ[code] || []).length) { Swal.fire({ icon: 'warning', title: 'กล่องนี้ยังมีของอยู่', text: 'กด "เพิ่ม / เอารายการออก" เอารายการออกให้หมดก่อน แล้วค่อยลบกล่อง' }); return; }
+    var row = function (from) { var l = []; for (var i = from; i <= r.slots; i++) l.push(m[1] + '-' + m[2] + '-' + i); return l.filter(function (c) { return del ? !S.gone[c] && !(S.occ[c] || []).length : S.gone[c]; }); };
+    var sets = { one: [code], end: row(+m[3]), row: row(1) }, opt = { one: 'เฉพาะกล่องนี้ (ช่อง ' + m[3] + ')' };
+    if (sets.end.length > 1 && sets.end.length < sets.row.length) opt.end = 'ช่อง ' + m[3] + ' ไปจนสุดชั้น (' + sets.end.length + ' กล่อง)';
+    if (sets.row.length > 1) opt.row = (del ? 'กล่องเปล่าทั้งชั้น ' : 'ทั้งชั้น ') + m[2] + ' (' + sets.row.length + ' กล่อง)';
+    Swal.fire({
+      icon: del ? 'warning' : 'question', title: del ? 'ลบกล่องออกจากผัง?' : 'ใส่กล่องกลับ?', text: pretty(code) + (del ? ' เลขช่องอื่นไม่เปลี่ยน และใส่กล่องกลับได้ภายหลัง' : ''),
+      input: 'select', inputOptions: opt, inputValue: 'one', showCancelButton: true, confirmButtonText: del ? 'ลบกล่อง' : 'ใส่กล่องกลับ', cancelButtonText: 'ยกเลิก', showLoaderOnConfirm: true,
+      allowOutsideClick: function () { return !Swal.isLoading(); },
+      preConfirm: function (k) {
+        return call('webSlotBoxSet', [{ slots: sets[k], removed: del }]).then(function (x) { if (!x || !x.success) throw new Error((x && x.error) || 'บันทึกไม่สำเร็จ'); return x; }).catch(function (e) { Swal.showValidationMessage(esc(e.message || e)); return false; });
+      }
+    }).then(function (x) {
+      if (!x || !x.isConfirmed || !x.value) return;
+      x.value.slots.forEach(function (c) { if (del) S.gone[c] = 1; else delete S.gone[c]; });
+      if (S.sim) { S.sim = simBuild(S.sim.k, S.sim.order); S.it = ''; if (S.tgt && !S.wide) S.tgt = [S.sel]; }
+      drawWorld(); side(); tip();
+      var u = (x.value.used || []).length;
+      alertBox((del ? 'ลบ ' : 'ใส่กลับ ') + x.value.slots.length + ' กล่องแล้ว' + (u ? ' · ข้าม ' + u + ' กล่องที่ยังมีของ' : ''), u ? 'warning' : 'success');
+    });
+  };
   function capBox(code) {
     var c = S.caps[code] || '', n = (O()[code] || []).length;
     return '<div class="wm-capbox"><label class="wm-cap">กล่องนี้ใส่ได้ <input id="wmCapN" type="number" min="1" max="50" step="1" inputmode="numeric" placeholder="' + (S.sim ? S.sim.k : '–') + '" value="' + c + '" onchange="wmCapSave(false)"> รายการ</label>' +
@@ -65,7 +93,7 @@
   window.wmOpen = function () {
     if (!S.built) build();
     index(); render();
-    load(function () { index(); render(); loadCaps(function () { if (S.sim) { S.sim = simBuild(S.sim.k, S.sim.order); render(); } else tip(); }); });
+    load(function () { index(); render(); loadCaps(function () { if (S.sim) { S.sim = simBuild(S.sim.k, S.sim.order); render(); } else if (Object.keys(S.gone).length) render(); else tip(); }); });
   };
 
   function build() {
@@ -239,6 +267,7 @@
         var code = r.id + '-' + lv + '-' + sl, id = G.codes.push(code) - 1, x = ox + slotX(r.id, sl), arr = O()[code], n = arr ? arr.length : 0;
         // แผ่นไม้ดำขอบแดง (แบ่งตามช่องเพื่อให้คลิกช่องว่างได้)
         m.box(x, oy, z - 3, CW, DEP, 3, RED, id, sl % 2 ? BLACK : sh(BLACK, 1.18));
+        if (!n && S.gone[code]) continue;   // ลบกล่องแล้ว เหลือชั้นว่าง
         if (!n) { bin(m, x, oy, z, fc, S.sim && S.sim.hi != null ? [44, 54, 74] : [98, 112, 138], id, 0, true); continue; }   // กล่องเปล่า
         var st = slotState(code, hits), bi = S.sim ? S.sim.slotBlock[code] : -1, dim = !!(S.sim && S.sim.hi != null && S.sim.hi !== bi);
         var c = st === 'hit' ? [242, 72, 56] : dim ? [62, 74, 98] : S.sim && bi != null ? hex(S.sim.blocks[bi].color) : S.sim ? [226, 232, 240] : st === 'low' ? [232, 98, 30] : [240, 178, 6];
@@ -316,8 +345,8 @@
     var stw = $('wmStage').clientWidth, sm2 = S.sel.match(TOKEN), right = false;
     if (G.v && S.rpos[sm2[1]]) { var q = S.slotRect(S.sel); right = !shiftFor() && (q[0] + q[2]) / 2 < stw / 2; }
     t.style.left = right ? 'auto' : '10px'; t.style.right = right ? '10px' : 'auto';
-    t.innerHTML = '<div class="d-flex justify-content-between align-items-start"><div><div class="fw-bold">' + esc(pretty(S.sel)) + '</div>' + (cat ? '<div class="small" style="color:' + cat.color + '">หมวด ' + esc(cat.cat) + '</div>' : '') + '</div><button class="btn btn-sm btn-outline-secondary py-0" onclick="wmClear()">✕</button></div>' + fillBtn(arr.length) + capBox(S.sel) +
-      (arr.length ? arr.map(function (it) { return tipRow(it, arr.length === 1 || it.code === S.it, arr.length > 1); }).join('') : '<div class="small text-muted mt-1">กล่องว่าง ยังไม่ได้ใส่รายการ</div>');
+    t.innerHTML = '<div class="d-flex justify-content-between align-items-start"><div><div class="fw-bold">' + esc(pretty(S.sel)) + '</div>' + (cat ? '<div class="small" style="color:' + cat.color + '">หมวด ' + esc(cat.cat) + '</div>' : '') + '</div><button class="btn btn-sm btn-outline-secondary py-0" onclick="wmClear()">✕</button></div>' + (noBox(S.sel) ? boxBtn(S.sel) : fillBtn(arr.length) + capBox(S.sel) +
+      (arr.length ? arr.map(function (it) { return tipRow(it, arr.length === 1 || it.code === S.it, arr.length > 1); }).join('') : '<div class="small text-muted mt-1">กล่องว่าง ยังไม่ได้ใส่รายการ</div>') + boxBtn(S.sel));
   }
   function fillBtn(n) { return '<button type="button" class="btn btn-primary wm-fillbtn" onclick="wmFill()">' + (n && !S.sim ? 'เพิ่ม / เอารายการออก' : 'ใส่รายการในกล่องนี้') + '</button>'; }
   function drawWorld() {
@@ -523,8 +552,8 @@
     if (S.sim) { simSide(el); return; }
     if (!S.sel) {
       var placed = {}, total = allItems().length; Object.keys(O()).forEach(function (k) { O()[k].forEach(function (it) { placed[it.code] = 1; }); });
-      var nPlaced = Object.keys(placed).length, slotsAll = S.racks.reduce(function (a, r) { return a + r.levels * r.slots; }, 0), occN = Object.keys(O()).length;
-      el.innerHTML = '<div class="wm-card"><h6 class="fw-bold mb-2">สรุปผังคลัง</h6><div class="wm-stat"><b>' + S.racks.length + '</b><span>แล็ค</span></div><div class="wm-stat"><b>' + slotsAll + '</b><span>ช่องทั้งหมด</span></div><div class="wm-stat"><b>' + occN + '</b><span>ช่องที่มีของ</span></div>' +
+      var nPlaced = Object.keys(placed).length, slotsAll = slotOrder().length, occN = Object.keys(O()).length;
+      el.innerHTML = '<div class="wm-card"><h6 class="fw-bold mb-2">สรุปผังคลัง</h6><div class="wm-stat"><b>' + S.racks.length + '</b><span>แล็ค</span></div><div class="wm-stat"><b>' + slotsAll + '</b><span>กล่องทั้งหมด</span></div><div class="wm-stat"><b>' + occN + '</b><span>ช่องที่มีของ</span></div>' +
         '<div class="small text-muted mt-2">วางตำแหน่งแล้ว ' + nPlaced + ' จาก ' + total + ' รายการ' + (S.legacy ? '<br>ตำแหน่งแบบข้อความเดิมที่ยังไม่อยู่ในผัง: ' + S.legacy + ' รายการ' : '') + '</div>' +
         hitList() +
         '<hr><h6 class="fw-bold mb-2">วางสินค้าเข้าช่อง</h6>' + pickBox() + '</div>' +
@@ -535,7 +564,7 @@
     el.innerHTML = '<div class="wm-card"><div class="d-flex justify-content-between align-items-start"><div><div class="text-muted small">ช่องที่เลือก</div><h5 class="fw-bold mb-0">' + esc(pretty(S.sel)) + '</h5><code>' + esc(S.sel) + '</code></div><button class="btn btn-sm btn-outline-secondary" onclick="wmClear()">✕</button></div>' +
       '<hr><div class="fw-bold small mb-1">สินค้าในช่องนี้ (' + arr.length + ')</div>' +
       (arr.length ? arr.map(function (it) { return '<div class="wm-it"><div class="flex-grow-1"><div class="fw-semibold">' + esc(it.name) + '</div><div class="small text-muted">' + esc(it.code) + ' · คงเหลือ ' + esc(typeof formatNumber === 'function' ? formatNumber(it.stock) : it.stock) + ' ' + esc(it.unit || '') + (tokens(it.location).length > 1 ? ' · อยู่หลายตำแหน่ง' : '') + '</div></div><button class="btn btn-sm btn-outline-danger" onclick="wmRemove(\'' + esc(it.code) + '\',\'' + S.sel + '\')">เอาออก</button></div>'; }).join('') : '<div class="text-muted small mb-2">ช่องว่าง</div>') +
-      fillBtn(arr.length) + '</div>';
+      (noBox(S.sel) ? boxBtn(S.sel) : fillBtn(arr.length) + boxBtn(S.sel)) + '</div>';
   };
   window.wmClear = function () { S.it = ''; S.sel = ''; showSel(); tip(); side(); if (S.tgt) fly(S.rot, S.tilt); };
   window.wmJump = function (code) { goTo([code], code); };
@@ -579,6 +608,7 @@
     var cur = tokens(it.location), up = code.toUpperCase();
     var exists = cur.some(function (t) { return t.toUpperCase() === up; });
     if (exists) { alertBox('สินค้านี้อยู่ในช่องนี้แล้ว', 'info'); return; }
+    if (noBox(up)) { alertBox('ช่องนี้ลบกล่องออกแล้ว กด "ใส่กล่องกลับ" ก่อน', 'warning'); return; }
     if (S.caps[up] && (S.occ[up] || []).length >= S.caps[up]) { alertBox('กล่องนี้เต็มแล้ว (ตั้งไว้ ' + S.caps[up] + ' รายการ) เลือกช่องอื่น หรือเพิ่มจำนวนที่ใส่ได้ก่อน', 'warning'); return; }
     // ถ้ามีตำแหน่งในผังอื่นอยู่แล้ว ถามว่าจะย้ายหรือเพิ่ม
     var inGrid = cur.filter(function (t) { return TOKEN.test(t.toUpperCase()); });
@@ -659,7 +689,7 @@
   var PAL = ['#5fb4f5', '#f59e0b', '#34d399', '#f472b6', '#a78bfa', '#fb7185', '#22d3ee', '#a3e635', '#fb923c', '#60a5fa', '#e879f9', '#2dd4bf', '#facc15', '#94a3b8', '#c084fc', '#4ade80', '#f87171', '#38bdf8'];
   function slotOrder() {
     var l = []; S.racks.slice().sort(function (a, b) { return (a.sort - b.sort) || (a.id < b.id ? -1 : 1); }).forEach(function (r) {
-      for (var lv = 1; lv <= r.levels; lv++) for (var sl = 1; sl <= r.slots; sl++) l.push(r.id + '-' + lv + '-' + sl);
+      for (var lv = 1; lv <= r.levels; lv++) for (var sl = 1; sl <= r.slots; sl++) if (!noBox(r.id + '-' + lv + '-' + sl)) l.push(r.id + '-' + lv + '-' + sl);
     });
     return l;
   }

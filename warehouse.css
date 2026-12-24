@@ -86,3 +86,5 @@ button.wmf-row:hover,button.wmf-row:focus-visible,button.wmf-row.on{background:r
 .wmf-x{flex:0 0 auto;min-height:44px;padding:0 12px;border-radius:8px;border:1px solid #ef4444;background:none;color:#f87171}
 .wmf-mv{display:block;font-size:.82rem;margin-top:4px}.wmf-mv select{display:block;margin-top:4px;min-height:40px;font-size:16px;padding:0 8px;border-radius:6px;border:1px solid #64748b;background:var(--card-bg,#1E293B);color:var(--text-main,#F8FAFC)}
 .wmf-empty{padding:12px 6px;font-size:.88rem;opacity:.8}
+#warehouseMap .wm-delbox{display:block;width:100%;min-height:44px;margin-top:8px;border:1px solid #ef4444;border-radius:8px;background:none;color:#f87171;font-weight:600}
+#warehouseMap .wm-delbox:hover,#warehouseMap .wm-delbox:focus-visible{background:rgba(239,68,68,.16)}
