@@ -129,20 +129,30 @@
 
   // ---------- การวาด ----------
   var OWN = { dashboard: home, transactionsInOut: tx, items: items, tools: items }, KEEP = { dashboard: ['sysNotices', 'backupReminder'] };
+  // วาดเฉพาะตอนเนื้อหาเปลี่ยน: ระบบรีเฟรชข้อมูลเองทุกไม่กี่วินาที ถ้าสร้างใหม่ทุกรอบรูปจะกะพริบ
+  function put(el, html) {
+    var t = document.createElement('template'); t.innerHTML = html;
+    var live = el.querySelectorAll('[data-in]'), nw = t.content.querySelectorAll('[data-in]');
+    if (el._h === html) { nw.forEach(function (n, i) { var o = live[i]; if (o && o !== document.activeElement && o.value !== n.value) o.value = n.value; }); return; }
+    var ol = el.querySelector('[data-list]'), nl = t.content.querySelector('[data-list]'); if (ol && nl && ol._h != null) nl.replaceWith(ol);   // รายการเดิมให้ fill() เทียบเอง
+    var pool = {}; el.querySelectorAll('img').forEach(function (i) { (pool[i.getAttribute('src')] = pool[i.getAttribute('src')] || []).push(i); });
+    t.content.querySelectorAll('img').forEach(function (i) { var l = pool[i.getAttribute('src')], o = l && l.shift(); if (o && o !== i && o.className === i.className && !(ol && ol.contains(o))) i.replaceWith(o); });
+    el.replaceChildren(t.content); el._h = html;
+  }
   function listOf(id) { return id === 'transactionsInOut' ? txList() : itemList(); }
-  function fill(id) { var b = $('#' + id + '>.mx'); if (!b || !$('[data-list]', b)) return; var r = listOf(id); $('[data-list]', b).innerHTML = r[1]; $('[data-n]', b).textContent = num(r[0]) + ' รายการ'; }
+  function fill(id) { var b = $('#' + id + '>.mx'); if (!b || !$('[data-list]', b)) return; var r = listOf(id); put($('[data-list]', b), r[1]); $('[data-n]', b).textContent = num(r[0]) + ' รายการ'; }
   function draw(id) {
     var s = document.getElementById(id); if (!s || !OWN[id] || !mq.matches) return; if (id === 'items' || id === 'tools') { if (F.type !== id) { F.type = id; F.q = F.cat = F.st = F.loc = ''; F.n = 20; } }
     var b = $('#' + id + '>.mx'); if (!b) { b = document.createElement('div'); b.className = 'mx'; s.classList.add('mx-own'); s.insertBefore(b, s.firstChild); (KEEP[id] || []).forEach(function (k) { var e = document.getElementById(k); if (e) e.classList.add('mx-keep'); }); }
-    if (b.contains(document.activeElement) && document.activeElement.matches('input')) { fill(id); return; }   // กำลังพิมพ์อยู่ อัปเดตแค่รายการ
-    try { b.innerHTML = OWN[id](); fill(id); } catch (e) { console.error('mobile draw', id, e); b.innerHTML = '<div class="mx-empty">' + ico('fa-triangle-exclamation') + '<div>แสดงหน้านี้ไม่สำเร็จ</div><button type="button" class="mx-btn" data-do="reload">ลองใหม่</button></div>'; }
+    if (b.contains(document.activeElement) && document.activeElement.matches('input,select')) { fill(id); return; }   // กำลังพิมพ์อยู่ อัปเดตแค่รายการ
+    try { put(b, OWN[id]()); fill(id); } catch (e) { console.error('mobile draw', id, e); b._h = null; b.innerHTML = '<div class="mx-empty">' + ico('fa-triangle-exclamation') + '<div>แสดงหน้านี้ไม่สำเร็จ</div><button type="button" class="mx-btn" data-do="reload">ลองใหม่</button></div>'; }
     var f = $('.mx-more[data-a]', b); if (f && s.classList.contains('mx-full')) f.textContent = f.dataset.b;
   }
   function cur() { var s = $('.section-view.active'); return s ? s.id : ''; }
   function page(name) {   // หน้าซ้อน: เมนู / รายละเอียด
     var p = $('.mx-page'); if (!p) { p = document.createElement('div'); p.className = 'mx mx-page'; p.hidden = true; document.body.appendChild(p); }
     if (!name) { if (!p.hidden) { p.hidden = true; p.dataset.p = ''; document.body.classList.remove('mx-over'); } head(); return; }
-    var fresh = p.hidden || p.dataset.p !== name; p.dataset.p = name; p.innerHTML = name === 'menu' ? menu() : detail(); p.hidden = false; if (fresh) p.scrollTop = 0; document.body.classList.add('mx-over'); head();
+    var fresh = p.hidden || p.dataset.p !== name; p.dataset.p = name; put(p, name === 'menu' ? menu() : detail()); p.hidden = false; if (fresh) p.scrollTop = 0; document.body.classList.add('mx-over'); head();
   }
   function open(name) { var was = !!$('.mx-page') && !$('.mx-page').hidden; page(name); if (!was) try { history.pushState({ mx: 1 }, ''); } catch (e) {} }
   function shut() { if ($('.mx-page') && !$('.mx-page').hidden) { page(''); if (history.state && history.state.mx) history.back(); } }

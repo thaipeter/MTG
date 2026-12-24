@@ -145,3 +145,5 @@
   #pendingApprovals .tab-pane{background:none!important}
 }
 @media screen and (max-width:350px){body.mx-sub .m-logo{display:none}.mx-item .pic{flex-basis:84px;height:96px}.mx-sels{gap:6px}.mx-sel select{padding:0 20px 0 10px}.mx-sel i{right:8px}}
+
+@media (max-width:768px){html body .m-nav button.on{color:#f0a020!important}}
