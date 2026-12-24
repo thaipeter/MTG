@@ -118,7 +118,7 @@
   #warehouseMap{--wmh:clamp(300px,52vh,520px)}
   #warehouseMap .wm-search{order:-1;flex:1 1 100%}#warehouseMap .wm-search input{height:48px;border-radius:24px;font-size:16px}
   #warehouseMap .wm-tip{left:8px!important;right:8px!important;top:auto!important;bottom:8px;width:auto;max-height:calc(var(--wmh)*.62)}
-  #warehouseMap .wm-all{top:8px;left:8px}
+  #warehouseMap .wm-ctl .wm-all{grid-column:1/-1}
   #warehouseMap .wm-stage{touch-action:none}
   #warehouseMap .wm-ctl{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#warehouseMap .wm-ctl label{display:none}
   /* ฟอร์มรับ/เบิก */

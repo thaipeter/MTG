@@ -28,7 +28,7 @@
     if (!L.racks) return; var by = {}, any = false;
     getAllItems().forEach(function (it) { by[it.code] = it; if (!any && slots(it).length) any = true; });
     Array.prototype.forEach.call(document.querySelectorAll('.loc[data-loc]'), function (e) { var it = by[e.getAttribute('data-loc')]; e.innerHTML = it ? label(it, any) : ''; });
-    var b = $('locBrowse'); if (b) b.style.display = any ? '' : 'none';
+    var b = $('locBrowse'); if (b) b.style.display = L.racks.length ? '' : 'none';
   }
   window.locSlot = function (code) { return '<div class="loc" data-loc="' + esc(code) + '"></div>'; };
   window.locFill = function () { if (L.racks) fill(); load(); };
@@ -70,7 +70,7 @@
         var u = getProxyImgUrl(x.imageUrl), tool = (allData.tools || []).indexOf(x) >= 0, no = isItemDamaged(x.code) || (!tool && x.stock <= 0), ct = (tool ? borrowCart : withdrawCart).filter(function (k) { return k.code === x.code; })[0];
         return '<div class="loc-it' + (x.code === L.code ? ' on' : '') + '">' + (u ? '<img src="' + esc(u) + '" alt="" onerror="this.remove()">' : '') + '<div><b>' + esc(x.name) + '</b><small>' + esc(x.code) + ' · คงเหลือ ' + esc(String(x.stock)) + ' ' + esc(x.unit) + '</small></div><button type="button" data-c="' + esc(x.code) + '" onclick="locAdd(this.dataset.c)"' + (no ? ' disabled' : '') + '>' + (no ? 'เบิกไม่ได้' : ct ? '✓ ' + ct.qty + ' เพิ่มอีก' : tool ? '+ ยืม' : '+ เบิก') + '</button></div>';
       }).join('');
-    } else h += '<div class="loc-h">แตะกล่องสีเหลืองเพื่อดูว่ามีอะไรข้างใน</div>';
+    } else h += '<div class="loc-h">' + (Object.keys(o).length ? 'แตะกล่องสีเหลืองเพื่อดูว่ามีอะไรข้างใน' : 'ยังไม่มีรายการในผัง แอดมินต้องใส่ของลงกล่องก่อน') + '</div>';
     $('locBody').innerHTML = h;
   }
 

@@ -87,21 +87,32 @@
     }).catch(function (e) { var el = $('wmCapN'); if (el && S.sel === code) el.value = S.caps[code] || ''; alertBox(esc(e.message || e), 'danger'); });
   };
 
-  function alertBox(msg, type) { var el = $('wmAlert'); if (el) el.innerHTML = msg ? '<div class="alert alert-' + (type || 'info') + ' py-2 mb-2">' + msg + '</div>' : ''; if (msg && type === 'success') setTimeout(function () { if ($('wmAlert')) $('wmAlert').innerHTML = ''; }, 3500); }
+  function alertBox(msg, type) { if (msg) Swal.fire({ icon: { danger: 'error', success: 'success', warning: 'warning' }[type] || 'info', title: msg }); }
 
   // ---------- เปิดหน้า ----------
   window.wmOpen = function () {
     if (!S.built) build();
-    index(); render();
+    index(); render(); setTimeout(lay, 400); setTimeout(lay, 1500);
     load(function () { index(); render(); loadCaps(function () { if (S.sim) { S.sim = simBuild(S.sim.k, S.sim.order); render(); } else if (Object.keys(S.gone).length) render(); else tip(); }); });
   };
 
   function build() {
     S.built = true;
     $('warehouseMap').innerHTML =
-      '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><div><h3 class="fw-bold mb-1"><i class="fas fa-cubes me-2" style="color:#38bdf8"></i>ผังคลัง</h3><p class="text-muted small mb-0">กำหนดตำแหน่งจัดเก็บ: แล็ค · ชั้น · ช่อง — ลากเพื่อหมุน · ลูกกลิ้งเมาส์เพื่อซูม · ลากเมาส์ขวาเพื่อเลื่อน · คลิกช่องเพื่อดูหรือวางสินค้า</p></div>' +
-      '<div class="d-flex gap-2 flex-wrap"><button class="btn btn-outline-info btn-sm" onclick="wmSimOpen()"><i class="fas fa-flask me-1"></i>จำลองจัดตามหมวดหมู่</button><button class="btn btn-outline-secondary btn-sm" id="wmEditBtn" onclick="wmToggleEdit()"><i class="fas fa-sliders-h me-1"></i>จัดการแล็ค</button></div></div>' +
-      '<div id="wmAlert"></div><div id="wmBody"></div>';
+      '<div class="wm-head d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2"><div class="wm-ttl"><h3 class="fw-bold mb-1"><i class="fas fa-cubes me-2" style="color:#38bdf8"></i>ผังคลัง</h3></div>' +
+      '<div class="wm-acts d-flex gap-2 flex-wrap"><button class="btn btn-outline-secondary btn-sm wm-helpbtn" onclick="wmHelp()">วิธีใช้</button><button class="btn btn-outline-info btn-sm" onclick="wmSimOpen()"><i class="fas fa-flask me-1"></i>จำลองจัดตามหมวดหมู่</button><button class="btn btn-outline-secondary btn-sm" id="wmEditBtn" onclick="wmToggleEdit()"><i class="fas fa-sliders-h me-1"></i>จัดการแล็ค</button></div></div>' +
+      '<div id="wmBody"></div>';
+    window.addEventListener('resize', lay);
+  }
+  window.wmHelp = function () {
+    Swal.fire({ title: 'วิธีใช้ผังคลัง', confirmButtonText: 'เข้าใจแล้ว', html: '<ul class="wm-help"><li><b>คลิกกล่อง</b> ดูของในกล่อง ใส่รายการ หรือลบกล่อง</li><li><b>ลากเมาส์</b> หมุนมุมมอง</li><li><b>ลูกกลิ้งเมาส์</b> ซูมเข้าออก</li><li><b>ลากเมาส์ขวา</b> เลื่อนภาพ</li><li><b>ค้นหาแล้วกดชื่อสินค้า</b> พาไปที่กล่องนั้น</li></ul>' });
+  };
+  // จอคอม: ให้ผังกับแผงข้างสูงพอดีพื้นที่ที่เหลือของหน้าต่าง ไม่ต้องเลื่อนหน้า
+  function lay() {
+    var sec = $('warehouseMap'), g = sec && sec.querySelector('.wm-grid'); if (!g || !g.offsetParent) return;
+    if (window.innerWidth < 992) { sec.style.removeProperty('--wmh'); return; }
+    var y = 0; for (var e = g.parentElement; e; e = e.parentElement) y += e.scrollTop || 0;
+    sec.style.setProperty('--wmh', Math.max(360, Math.floor(window.innerHeight - g.getBoundingClientRect().top - y - 14)) + 'px');
   }
 
   window.wmToggleEdit = function () { S.edit = !S.edit; render(); };
@@ -127,6 +138,7 @@
   function render() {
     var body = $('wmBody'); if (!body) return;
     var eb = $('wmEditBtn'); if (eb) { eb.classList.toggle('btn-primary', S.edit); eb.classList.toggle('btn-outline-secondary', !S.edit); }
+    $('warehouseMap').classList.toggle('wm-view', !S.edit && !!S.racks.length);
     if (S.edit) { renderEdit(); return; }
     if (!S.racks.length) {
       body.innerHTML = '<div class="table-container p-4 text-center"><div style="font-size:42px">🏗️</div><h5 class="fw-bold mt-2">ยังไม่มีแล็คในผัง</h5><p class="text-muted mb-3">เริ่มจากสร้างแล็คก่อน เช่น 10 แล็ค แต่ละแล็ค 1 ชั้น 25 ช่อง</p><button class="btn btn-primary" onclick="wmToggleEdit()"><i class="fas fa-plus me-1"></i>สร้างแล็คแรก</button></div>';
@@ -140,10 +152,10 @@
     body.innerHTML =
       '<div class="wm-bar"><div class="wm-search"><i class="fas fa-search"></i><input id="wmQ" type="search" placeholder="ค้นหาสินค้าเพื่อดูว่าอยู่ช่องไหน (ชื่อ / รหัส / Part No.)" value="' + esc(S.q) + '" oninput="wmSearch(this.value)"></div><div class="wm-chips">' + chips + '</div></div>' +
       focusBar +
-      '<div class="wm-grid"><div class="wm-stagewrap"><div id="wmTip" class="wm-tip" style="display:none"></div><button type="button" id="wmAll" class="btn btn-sm btn-primary wm-all" style="display:none" onclick="wmShowAll()">ดูทั้งผัง</button><div id="wmStage" class="wm-stage"><div id="wmWorld" class="wm-world"></div></div>' +
-      '<div class="wm-ctl"><label>หมุน <input type="range" min="-180" max="180" value="' + S.rot + '" oninput="wmView(\'rot\',this.value)"></label><label>เอียง <input type="range" min="15" max="85" value="' + S.tilt + '" oninput="wmView(\'tilt\',this.value)"></label><label>ซูม <input type="range" min="50" max="600" value="' + Math.round(S.zoom * 100) + '" oninput="wmView(\'zoom\',this.value)"></label><button class="btn btn-sm btn-outline-secondary" onclick="wmTurn(-90)" title="หมุนซ้าย 90°">⟲ 90°</button><button class="btn btn-sm btn-outline-secondary" onclick="wmTurn(90)" title="หมุนขวา 90°">⟳ 90°</button><button class="btn btn-sm btn-outline-secondary" onclick="wmReset()">รีเซ็ตมุมมอง</button></div>' + pager + '</div>' +
+      '<div class="wm-grid"><div class="wm-stagewrap"><div id="wmTip" class="wm-tip" style="display:none"></div><div id="wmStage" class="wm-stage"><div id="wmWorld" class="wm-world"></div></div>' +
+      '<div class="wm-ctl"><button type="button" id="wmAll" class="btn btn-sm btn-primary wm-all" style="display:none" onclick="wmShowAll()">ดูทั้งผัง</button><label>หมุน <input type="range" min="-180" max="180" value="' + S.rot + '" oninput="wmView(\'rot\',this.value)"></label><label>เอียง <input type="range" min="15" max="85" value="' + S.tilt + '" oninput="wmView(\'tilt\',this.value)"></label><label>ซูม <input type="range" min="50" max="600" value="' + Math.round(S.zoom * 100) + '" oninput="wmView(\'zoom\',this.value)"></label><button class="btn btn-sm btn-outline-secondary" onclick="wmTurn(-90)" title="หมุนซ้าย 90°">⟲ 90°</button><button class="btn btn-sm btn-outline-secondary" onclick="wmTurn(90)" title="หมุนขวา 90°">⟳ 90°</button><button class="btn btn-sm btn-outline-secondary" onclick="wmReset()">รีเซ็ตมุมมอง</button></div>' + pager + '</div>' +
       '<div id="wmSide" class="wm-side"></div></div>';
-    drawWorld(); side(); bindDrag();
+    lay(); drawWorld(); side(); bindDrag();
   }
 
   // ---------- วาด 3 มิติ ----------
@@ -736,14 +748,14 @@
   function simSide(el) {
     var sm = S.sim, fmt = function (n) { return Number(n).toLocaleString('en-US'); };
     var capN = slotOrder().filter(function (c) { return S.caps[c]; }).length, util = Math.round(sm.used * 100 / sm.slotsAll);
-    var h = '<div class="wm-card"><div class="d-flex justify-content-between align-items-start"><h6 class="fw-bold mb-1"><i class="fas fa-flask me-1" style="color:#38bdf8"></i>โหมดจำลอง (ยังไม่บันทึกจริง)</h6></div>' +
+    var h = '<div class="wm-card wm-simcard"><div class="d-flex justify-content-between align-items-start"><h6 class="fw-bold mb-1"><i class="fas fa-flask me-1" style="color:#38bdf8"></i>โหมดจำลอง (ยังไม่บันทึกจริง)</h6></div>' +
       '<div class="small text-muted mb-2">จัดเรียงสินค้า ' + fmt(sm.total) + ' รายการ ตามหมวดหมู่ในระบบ เรียงต่อกันตามแล็ค → ชั้น → ช่อง</div>' +
       '<div class="d-flex gap-2 align-items-end flex-wrap mb-2"><label class="small fw-bold">ปกติกล่องละ (รายการ)<input type="number" min="1" max="50" value="' + sm.k + '" class="form-control form-control-sm" style="width:90px" onchange="wmSimSet(this.value)"></label>' +
       '<label class="small fw-bold">เรียงหมวด<select class="form-select form-select-sm" onchange="wmSimSet(' + sm.k + ',this.value)"><option value="count"' + (sm.order === 'count' ? ' selected' : '') + '>มากไปน้อย</option><option value="name"' + (sm.order === 'name' ? ' selected' : '') + '>ตามชื่อ ก-ฮ</option></select></label></div>' +
       (Object.keys(S.occ).length ? '<label class="wm-keep"><input type="checkbox"' + (S.keep === false ? '' : ' checked') + ' onchange="wmSimKeep(this.checked)"> ไม่ยุ่งกับกล่องที่ใส่ของไว้แล้ว' + (sm.nt ? ' (' + fmt(sm.nt) + ' กล่อง ' + fmt(sm.nf) + ' รายการ)' : '') + '</label>' : '') +
       '<div class="small mb-2">ใช้ช่อง <b>' + fmt(sm.used) + '</b> จาก ' + fmt(sm.slotsAll) + ' (' + util + '%)' + (capN ? ' · กล่องที่ตั้งจำนวนเอง ' + fmt(capN) : '') + (sm.over.length ? ' <span style="color:#f87171"><b>· ไม่พอที่วาง ' + sm.over.length + ' รายการ</b> ต้องใช้ ' + fmt(sm.need) + ' ช่อง เพิ่มรายการต่อกล่องหรือเพิ่มแล็ค</span>' : '') + '</div>' +
       hitList() + '<div class="small text-muted mt-2">กดหมวดเพื่อซูมไปดู แล้วกดชื่อสินค้าเพื่อไปที่กล่อง</div><div class="wm-blocks">' + sm.blocks.map(function (b, i) { return '<div class="wm-blk' + (sm.hi === i ? ' on' : '') + '" onclick="wmSimHi(' + i + ')"><i class="lg" style="background:' + b.color + '"></i><div class="flex-grow-1"><b>' + esc(b.cat) + '</b> <span class="text-muted">' + b.n + ' รายการ · ' + b.slots + ' ช่อง</span><div class="small text-muted">' + (b.from ? esc(slotLabel(b.from)) + ' → ' + esc(slotLabel(b.to || b.from)) : 'ไม่มีที่วาง') + '</div></div></div>' + (sm.hi === i ? '<div class="wm-items">' + allItems().filter(function (it) { return !sm.fixed[it.code] && (String(it.category || '').trim() || '(ไม่มีหมวด)') === b.cat; }).sort(natCmp).map(goRow).join('') + '</div>' : ''); }).join('') + '</div>' +
-      '<div id="wmSimAsk"></div><div class="d-flex gap-2 mt-3 flex-wrap"><button class="btn btn-outline-secondary btn-sm" onclick="wmSimCancel()">ยกเลิกการจำลอง</button><button class="btn btn-success btn-sm fw-bold" onclick="wmSimAskApply()">ใช้ผังนี้ (บันทึกจริง)</button></div></div>';
+      '<div id="wmSimAsk"></div><div class="wm-simfoot d-flex gap-2 flex-wrap"><button class="btn btn-outline-secondary btn-sm" onclick="wmSimCancel()">ออกจากจำลอง</button><button class="btn btn-success btn-sm fw-bold" onclick="wmSimAskApply()">บันทึกจริง</button></div></div>';
     var top = Array.prototype.map.call(el.querySelectorAll('.wm-blocks,.wm-items'), function (e) { return [e.className, e.scrollTop]; });
     el.innerHTML = h;
     var ne = el.querySelectorAll('.wm-blocks,.wm-items'); if (ne.length === top.length) top.forEach(function (t, i) { ne[i].scrollTop = t[1]; });
@@ -752,9 +764,9 @@
   function sameLoc(it, l) { return tokens(it.location).map(function (t) { return t.toUpperCase(); }).filter(function (t) { return TOKEN.test(t); }).join() === l.join(); }
   window.wmSimAskApply = function () {
     var sm = S.sim, n = Object.keys(sm.assign).filter(function (c) { var it = findItem(c); return it && !sameLoc(it, sm.assign[c]); }).length;
-    var box = $('wmSimAsk'); if (!box) return;
-    if (!n) { box.innerHTML = '<div class="alert alert-info py-2 mt-2 small">ทุกรายการอยู่ตามผังนี้อยู่แล้ว</div>'; return; }
-    box.innerHTML = '<div class="alert alert-warning py-2 mt-2 small"><b>จะบันทึกตำแหน่งให้ ' + n + ' รายการ</b><br>ตำแหน่งในผังเดิมของสินค้าเหล่านั้นจะถูกแทนที่ (ข้อความตำแหน่งแบบเดิมที่ไม่ใช่รหัสผังจะยังอยู่) ใช้เวลาประมาณ ' + Math.max(1, Math.ceil(n / 90)) + ' นาที อย่าปิดหน้านี้<div class="mt-2 d-flex gap-2"><button class="btn btn-danger btn-sm fw-bold" onclick="wmSimApply()">ยืนยันบันทึก</button><button class="btn btn-outline-secondary btn-sm" onclick="document.getElementById(\'wmSimAsk\').innerHTML=\'\'">ยกเลิก</button></div></div>';
+    if (!n) { alertBox('ทุกรายการอยู่ตามผังนี้อยู่แล้ว', 'info'); return; }
+    Swal.fire({ icon: 'warning', title: 'บันทึกตำแหน่งจริง ' + n + ' รายการ?', html: 'สินค้าจะถูกระบุตำแหน่งตามผังจำลองนี้ ตำแหน่งในผังเดิมของรายการเหล่านั้นจะถูกแทนที่<br><br>ใช้เวลาประมาณ ' + Math.max(1, Math.ceil(n / 90)) + ' นาที อย่าปิดหน้านี้', showCancelButton: true, focusCancel: true, confirmButtonText: 'บันทึกจริง', cancelButtonText: 'ยกเลิก' })
+      .then(function (x) { if (x && x.isConfirmed && S.sim === sm) wmSimApply(); });
   };
   window.wmSimApply = function () {
     var sm = S.sim, jobs = [];
