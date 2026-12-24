@@ -2859,6 +2859,7 @@ function catIconHtml(cat, isAll) {
 }
 
 function renderCats(mode) {
+  if (window.locFill && me.uid) setTimeout(locFill, 0);
   const gridId = mode === 'withdraw' ? 'wCatGrid' : 'bCatGrid';
   const grid   = document.getElementById(gridId);
   const items  = mode === 'borrow' ? (allData.tools || []) : (allData.items || []);
@@ -3435,8 +3436,9 @@ function renderList(mode, kw, cat) {
       ? '<button style="background:var(--red-dim);color:var(--red);border:1px solid var(--red);border-radius:20px;padding:3px 12px;font-size:11px;font-weight:700;cursor:not-allowed" disabled>ชำรุด</button>'
       : '<button onclick="event.stopPropagation();addToCart(\'' + item.code + '\',\'' + mode + '\')" style="background:' + (inCart ? 'var(--green)' : 'var(--amber)') + ';color:#111;border:none;border-radius:20px;padding:3px 12px;font-size:11px;font-weight:700;cursor:pointer">' + (inCart ? '✓ เพิ่ม' : '+ เพิ่ม') + '</button>';
 
-    return '<div class="item-card' + (inCart ? ' in-cart' : '') + '" style="padding:10px 12px">'      + imgClickHtml      + '<div class="item-info" style="flex:1;min-width:0" onclick="addToCart(\'' + item.code + '\',\'' + mode + '\')">'      + '<div class="item-name">' + esc(item.name) + '</div>'      + '<div class="item-code">' + item.code + (item.partNo ? ' · P/N ' + esc(item.partNo) : '') + '</div>'      + badgeHtml      + '</div>'      + '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0">'      + '<div class="item-stock" style="text-align:right"><div class="stock-num ' + sc + '">' + item.stock + '</div><div class="stock-unit">' + item.unit + '</div></div>'      + buttonHtml      + '</div>'      + '</div>';
+    return '<div class="item-card' + (inCart ? ' in-cart' : '') + '" style="padding:10px 12px">'      + imgClickHtml      + '<div class="item-info" style="flex:1;min-width:0" onclick="addToCart(\'' + item.code + '\',\'' + mode + '\')">'      + '<div class="item-name">' + esc(item.name) + '</div>'      + '<div class="item-code">' + item.code + (item.partNo ? ' · P/N ' + esc(item.partNo) : '') + '</div>'      + (window.locSlot ? locSlot(item.code) : '')      + badgeHtml      + '</div>'      + '<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0">'      + '<div class="item-stock" style="text-align:right"><div class="stock-num ' + sc + '">' + item.stock + '</div><div class="stock-unit">' + item.unit + '</div></div>'      + buttonHtml      + '</div>'      + '</div>';
   }).join('');
+  if (window.locFill) locFill();
 }
 
 function renderReturnList() {
@@ -5362,7 +5364,7 @@ function handleQR(code) {
 const GAS_URL = (typeof __GAS_URL__ !== 'undefined') ? __GAS_URL__ : '';
 const _PART_REQ_FNS = ['webSubmitPartRequest', 'webGetMyPartRequests', 'webListPartRequests', 'webUpdatePartRequest'];
 const _NOTES_FNS = ['webNotesList', 'webNotesAdd', 'webNotesUpdate', 'webNotesDelete', 'webNotesSetPhoto', 'webNotesDeletePhoto', 'webNotesClearDone', 'webNotesMarkImported', 'webNotesSetThumb'];
-function _gasUrlFor(fn, base) { if (_NOTES_FNS.indexOf(fn) !== -1) return String(base).replace(/\/api$/, '/notes-api'); return _PART_REQ_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/part-request') : (fn === 'webReadLabelPhoto' ? String(base).replace(/\/api$/, '/label-read') : base); }
+function _gasUrlFor(fn, base) { if (fn === 'webSlotMap') return String(base).replace(/\/api$/, '/box-api'); if (_NOTES_FNS.indexOf(fn) !== -1) return String(base).replace(/\/api$/, '/notes-api'); return _PART_REQ_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/part-request') : (fn === 'webReadLabelPhoto' ? String(base).replace(/\/api$/, '/label-read') : base); }
 
 
 // 🆕 ═══════════════════════════════════════════════════
@@ -6834,5 +6836,6 @@ if ('serviceWorker' in navigator) {
   </div>
 </div>
 
+<script src="locate.js?v=2e03e01d"></script>
 </body>
 </html>
