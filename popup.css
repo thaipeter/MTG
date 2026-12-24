@@ -68,7 +68,10 @@ html body .pp-side .swal2-popup .swal2-html-container{flex:1 1 auto;min-height:0
 html body .pp-side .swal2-popup .swal2-html-container .swal2-input,html body .pp-side .swal2-popup .swal2-html-container .swal2-textarea,html body .pp-side .swal2-popup .swal2-html-container .swal2-select{display:block;width:100%;margin:6px 0 14px!important;box-sizing:border-box}
 html body .pp-side .swal2-popup .swal2-actions{margin:auto 0 0!important;padding:14px 24px!important;width:100%;box-sizing:border-box;justify-content:flex-end;gap:10px!important;background:var(--pp-bar);border-top:1px solid var(--pp-line)}
 @keyframes ppIn{from{opacity:0;transform:translateX(32px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){html body .pp-side .swal2-popup{animation:none}html body .modal.fade .modal-dialog{transition:none!important}}
+/* ตอนปิดต้องมีอนิเมชันของตัวเอง ไม่อย่างนั้น Swal รอไม่จบแล้วแผงค้างบังจอ */
+@keyframes ppOut{to{transform:translateX(40px);opacity:0}}
+html body .pp-side .swal2-popup.swal2-hide{animation:ppOut .15s ease-in forwards!important}
+@media (prefers-reduced-motion:reduce){html body .pp-side .swal2-popup,html body .pp-side .swal2-popup.swal2-hide{animation:none!important}html body .modal.fade .modal-dialog{transition:none!important}}
 @media (max-width:480px){html body .modal .modal-footer .pp-yes,html body .modal .modal-footer .pp-no,html body .swal2-popup.pp .swal2-actions button{flex:1 1 0!important}}
 @media print{.flat-msg{display:none}}
 /* ลำดับปุ่มท้าย: ลบ/ปิด อยู่ซ้าย ปุ่มหลักอยู่ขวาสุด */

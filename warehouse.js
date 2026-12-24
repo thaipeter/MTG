@@ -225,7 +225,7 @@
     if (!dim) m.poly([[x + 8, Y(D + .3), z + 4], [x + CW - 8, Y(D + .3), z + 4], [x + CW - 8, Y(D + .3), z + 11], [x + 8, Y(D + .3), z + 11]], [236, 238, 235], id);
     m.poly([[x0, Y(0), z + 5], [x1, Y(0), z + 5], [x1, Y(D - 2), z + 5], [x0, Y(D - 2), z + 5]], sh(c, .42), id);
     var rnd = function (k) { var t = Math.sin(id * 12.9898 + k * 78.233) * 43758.5453; return t - Math.floor(t); };
-    for (var i = 0; i < 3 + Math.min(n, 4); i++) { var bw = 6 + rnd(i) * 7, bd = 7 + rnd(i + 9) * 9, bx = x0 + w + rnd(i + 20) * (CW - 2 - 2 * w - bw), by = 2 + rnd(i + 30) * (D - 6 - bd), bh = 5 + rnd(i + 40) * 9; m.box(bx, fc > 0 ? Y(by) : Y(by + bd), z + 5, bw, bd, bh, dim ? [52, 63, 84] : METAL[(id + i) % 5], id); }
+    for (var i = 0; n && i < 3 + Math.min(n, 4); i++) { var bw = 6 + rnd(i) * 7, bd = 7 + rnd(i + 9) * 9, bx = x0 + w + rnd(i + 20) * (CW - 2 - 2 * w - bw), by = 2 + rnd(i + 30) * (D - 6 - bd), bh = 5 + rnd(i + 40) * 9; m.box(bx, fc > 0 ? Y(by) : Y(by + bd), z + 5, bw, bd, bh, dim ? [52, 63, 84] : METAL[(id + i) % 5], id); }
   }
   function rackMesh(r, oy, fc, paired) {
     var m = new Mesh(), hits = {}; matches().forEach(function (k) { hits[k] = 1; });
@@ -239,9 +239,9 @@
         var code = r.id + '-' + lv + '-' + sl, id = G.codes.push(code) - 1, x = ox + slotX(r.id, sl), arr = O()[code], n = arr ? arr.length : 0;
         // แผ่นไม้ดำขอบแดง (แบ่งตามช่องเพื่อให้คลิกช่องว่างได้)
         m.box(x, oy, z - 3, CW, DEP, 3, RED, id, sl % 2 ? BLACK : sh(BLACK, 1.18));
-        if (!n) continue;
+        if (!n) { bin(m, x, oy, z, fc, S.sim && S.sim.hi != null ? [44, 54, 74] : [98, 112, 138], id, 0, true); continue; }   // กล่องเปล่า
         var st = slotState(code, hits), bi = S.sim ? S.sim.slotBlock[code] : -1, dim = !!(S.sim && S.sim.hi != null && S.sim.hi !== bi);
-        var c = st === 'hit' ? [242, 72, 56] : dim ? [62, 74, 98] : S.sim ? hex(S.sim.blocks[bi].color) : st === 'low' ? [232, 98, 30] : [240, 178, 6];
+        var c = st === 'hit' ? [242, 72, 56] : dim ? [62, 74, 98] : S.sim && bi != null ? hex(S.sim.blocks[bi].color) : S.sim ? [226, 232, 240] : st === 'low' ? [232, 98, 30] : [240, 178, 6];
         bin(m, x, oy, z, fc, c, id, n, dim && st !== 'hit');
       }
     }
@@ -316,9 +316,10 @@
     var stw = $('wmStage').clientWidth, sm2 = S.sel.match(TOKEN), right = false;
     if (G.v && S.rpos[sm2[1]]) { var q = S.slotRect(S.sel); right = !shiftFor() && (q[0] + q[2]) / 2 < stw / 2; }
     t.style.left = right ? 'auto' : '10px'; t.style.right = right ? '10px' : 'auto';
-    t.innerHTML = '<div class="d-flex justify-content-between align-items-start"><div><div class="fw-bold">' + esc(pretty(S.sel)) + '</div>' + (cat ? '<div class="small" style="color:' + cat.color + '">หมวด ' + esc(cat.cat) + '</div>' : '') + '</div><button class="btn btn-sm btn-outline-secondary py-0" onclick="wmClear()">✕</button></div>' + capBox(S.sel) +
-      (arr.length ? arr.map(function (it) { return tipRow(it, arr.length === 1 || it.code === S.it, arr.length > 1); }).join('') : '<div class="small text-muted mt-1">ช่องว่าง</div>');
+    t.innerHTML = '<div class="d-flex justify-content-between align-items-start"><div><div class="fw-bold">' + esc(pretty(S.sel)) + '</div>' + (cat ? '<div class="small" style="color:' + cat.color + '">หมวด ' + esc(cat.cat) + '</div>' : '') + '</div><button class="btn btn-sm btn-outline-secondary py-0" onclick="wmClear()">✕</button></div>' + fillBtn(arr.length) + capBox(S.sel) +
+      (arr.length ? arr.map(function (it) { return tipRow(it, arr.length === 1 || it.code === S.it, arr.length > 1); }).join('') : '<div class="small text-muted mt-1">กล่องว่าง ยังไม่ได้ใส่รายการ</div>');
   }
+  function fillBtn(n) { return '<button type="button" class="btn btn-primary wm-fillbtn" onclick="wmFill()">' + (n && !S.sim ? 'เพิ่ม / เอารายการออก' : 'ใส่รายการในกล่องนี้') + '</button>'; }
   function drawWorld() {
     var world = $('wmWorld'); if (!world) return;
     var list = visibleRacks(), pageList = S.focus ? list : list.slice(S.page * PER_PAGE, (S.page + 1) * PER_PAGE);
@@ -409,7 +410,7 @@
     var st = $('wmStage'); if (st && S.tgt) { var q = st.getBoundingClientRect(); if (q.top < 0 || q.bottom > window.innerHeight) st.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
     if (S.tgt) fly(front(S.tgt[0].split('-')[0]), 72); else fly(-24, 56);
   }
-  function slotsOf(it) { return S.sim ? (S.sim.assign[it.code] || []) : tokens(it.location).map(function (t) { return t.toUpperCase(); }).filter(function (t) { var m = t.match(TOKEN), r = m && rackById(m[1]); return r && +m[2] >= 1 && +m[2] <= r.levels && +m[3] >= 1 && +m[3] <= r.slots; }); }
+  function slotsOf(it, real) { return S.sim && !real ? (S.sim.assign[it.code] || []) : tokens(it.location).map(function (t) { return t.toUpperCase(); }).filter(function (t) { var m = t.match(TOKEN), r = m && rackById(m[1]); return r && +m[2] >= 1 && +m[2] <= r.levels && +m[3] >= 1 && +m[3] <= r.slots; }); }
   window.wmGo = function (el) {
     var it = findItem(el.getAttribute('data-go')); if (!it) return; var l = slotsOf(it);
     if (!l.length) { alertBox('"' + esc(it.name) + '" ยังไม่มีตำแหน่งในผัง', 'info'); return; }
@@ -527,23 +528,22 @@
         '<div class="small text-muted mt-2">วางตำแหน่งแล้ว ' + nPlaced + ' จาก ' + total + ' รายการ' + (S.legacy ? '<br>ตำแหน่งแบบข้อความเดิมที่ยังไม่อยู่ในผัง: ' + S.legacy + ' รายการ' : '') + '</div>' +
         hitList() +
         '<hr><h6 class="fw-bold mb-2">วางสินค้าเข้าช่อง</h6>' + pickBox() + '</div>' +
-        '<div class="wm-legend"><span><i class="lg ok"></i>มีของ</span><span><i class="lg low"></i>ใกล้หมด</span><span><i class="lg hit"></i>ผลค้นหา</span></div>';
+        '<div class="wm-legend"><span><i class="lg ok"></i>มีของ</span><span><i class="lg low"></i>ใกล้หมด</span><span><i class="lg hit"></i>ผลค้นหา</span><span><i class="lg emp"></i>กล่องเปล่า</span></div>';
       bindPick(); return;
     }
     var arr = O()[S.sel] || [];
     el.innerHTML = '<div class="wm-card"><div class="d-flex justify-content-between align-items-start"><div><div class="text-muted small">ช่องที่เลือก</div><h5 class="fw-bold mb-0">' + esc(pretty(S.sel)) + '</h5><code>' + esc(S.sel) + '</code></div><button class="btn btn-sm btn-outline-secondary" onclick="wmClear()">✕</button></div>' +
       '<hr><div class="fw-bold small mb-1">สินค้าในช่องนี้ (' + arr.length + ')</div>' +
       (arr.length ? arr.map(function (it) { return '<div class="wm-it"><div class="flex-grow-1"><div class="fw-semibold">' + esc(it.name) + '</div><div class="small text-muted">' + esc(it.code) + ' · คงเหลือ ' + esc(typeof formatNumber === 'function' ? formatNumber(it.stock) : it.stock) + ' ' + esc(it.unit || '') + (tokens(it.location).length > 1 ? ' · อยู่หลายตำแหน่ง' : '') + '</div></div><button class="btn btn-sm btn-outline-danger" onclick="wmRemove(\'' + esc(it.code) + '\',\'' + S.sel + '\')">เอาออก</button></div>'; }).join('') : '<div class="text-muted small mb-2">ช่องว่าง</div>') +
-      '<hr><div class="fw-bold small mb-1">วางสินค้าเข้าช่องนี้</div>' + pickBox(S.sel) + '</div>';
-    bindPick();
+      fillBtn(arr.length) + '</div>';
   };
   window.wmClear = function () { S.it = ''; S.sel = ''; showSel(); tip(); side(); if (S.tgt) fly(S.rot, S.tilt); };
   window.wmJump = function (code) { goTo([code], code); };
 
   // ช่องค้นหาสินค้าเพื่อวาง
-  function pickBox(slot) {
+  function pickBox() {
     return '<input id="wmPickQ" class="form-control form-control-sm" placeholder="พิมพ์ชื่อ / รหัส / Part No. ของสินค้า" autocomplete="off"><div id="wmPickRes" class="wm-pickres"></div>' +
-      (slot ? '' : '<div class="small text-muted mt-1">เลือกสินค้า แล้วคลิกช่องในผังเพื่อวาง</div>');
+      '<div class="small text-muted mt-1">เลือกสินค้า แล้วคลิกช่องในผังเพื่อวาง</div>';
   }
   function bindPick() {
     var q = $('wmPickQ'); if (!q) return;
@@ -568,6 +568,13 @@
     return call('webEditItem', [{ code: it.code, name: it.name, category: it.category, location: loc, unit: it.unit, min: it.min || 0, price: it.price || 0, type: isTool(it) ? 'tool' : 'item', partNo: it.partNo || '', user: currentUserProfile.name, userId: currentUserProfile.uid }])
       .then(function (r) { if (r && r.success === false) throw new Error(r.error || 'บันทึกไม่สำเร็จ'); it.location = loc; });
   }
+  // ใส่/เอาออกทีละช่อง: เซิร์ฟเวอร์แก้เฉพาะตำแหน่ง ไม่เขียนทับชื่อ ราคา หรือยอด
+  function slotSave(slot, add, remove) {
+    return call('webSlotItemsSave', [{ slot: slot, add: add, remove: remove }]).then(function (r) {
+      var l = (r && r.locations) || {}; Object.keys(l).forEach(function (c) { var it = findItem(c); if (it) it.location = l[c]; });
+      if (!r || !r.success) { index(); throw new Error((r && r.error) || 'บันทึกไม่สำเร็จ'); }
+    });
+  }
   function place(it, code) {
     var cur = tokens(it.location), up = code.toUpperCase();
     var exists = cur.some(function (t) { return t.toUpperCase() === up; });
@@ -576,8 +583,7 @@
     // ถ้ามีตำแหน่งในผังอื่นอยู่แล้ว ถามว่าจะย้ายหรือเพิ่ม
     var inGrid = cur.filter(function (t) { return TOKEN.test(t.toUpperCase()); });
     var go = function (replace) {
-      var next = replace ? cur.filter(function (t) { return !TOKEN.test(t.toUpperCase()); }).concat([up]) : cur.concat([up]);
-      saveLoc(it, next).then(function () { S.sel = up; index(); drawWorld(); side(); alertBox('วาง "' + esc(it.name) + '" ที่ ' + esc(pretty(up)) + ' แล้ว', 'success'); }).catch(function (e) { alertBox(esc(e.message || e), 'danger'); });
+      slotSave(up, [{ code: it.code, keep: !replace }], []).then(function () { S.sel = up; index(); drawWorld(); side(); tip(); alertBox('วาง "' + esc(it.name) + '" ที่ ' + esc(pretty(up)) + ' แล้ว', 'success'); }).catch(function (e) { alertBox(esc(e.message || e), 'danger'); });
     };
     if (!inGrid.length) { go(false); return; }
     var el = $('wmSide'); if (!el) { go(true); return; }
@@ -588,10 +594,66 @@
   }
   window.wmRemove = function (code, slot) {
     var it = findItem(code); if (!it) return;
-    var next = tokens(it.location).filter(function (t) { return t.toUpperCase() !== slot.toUpperCase(); });
-    saveLoc(it, next).then(function () { index(); drawWorld(); side(); alertBox('เอา "' + esc(it.name) + '" ออกจากช่องแล้ว', 'success'); }).catch(function (e) { alertBox(esc(e.message || e), 'danger'); });
+    slotSave(slot, [], [it.code]).then(function () { index(); drawWorld(); side(); tip(); alertBox('เอา "' + esc(it.name) + '" ออกจากช่องแล้ว', 'success'); }).catch(function (e) { alertBox(esc(e.message || e), 'danger'); });
   };
 
+
+  // ---------- ฟอร์ม "กล่องนี้ใส่อะไรบ้าง" ----------
+  function gridOf(it) { return tokens(it.location).map(function (t) { return t.toUpperCase(); }).filter(function (t) { var m = t.match(TOKEN); return m && rackById(m[1]); }); }
+  function findText(v) {
+    var w = v.trim().toLowerCase().split(/\s+/).filter(Boolean); if (!w.length) return [];
+    var full = v.trim().toLowerCase(), rank = function (it) { var c = String(it.code).toLowerCase(), p = String(it.partNo || '').toLowerCase(); return c === full || p === full ? 0 : c.indexOf(full) === 0 ? 1 : 2; };
+    return allItems().filter(function (it) { var t = (it.code + ' ' + it.name + ' ' + (it.partNo || '')).toLowerCase(); return w.every(function (x) { return t.indexOf(x) !== -1; }); })
+      .sort(function (a, b) { return rank(a) - rank(b) || natCmp(a, b); });
+  }
+  window.wmFill = function () {
+    var slot = S.sel; if (!slot) return;
+    var had = (S.occ[slot] || []).map(function (it) { return String(it.code); }), list = had.map(function (c) { return { code: c, keep: true, old: true }; }), cap = S.caps[slot] || 0;
+    var at = function (c) { for (var i = 0; i < list.length; i++) if (list[i].code === c) return i; return -1; };
+    var diff = function () { return { add: list.filter(function (x) { return !x.old; }).map(function (x) { return { code: x.code, keep: x.keep }; }), remove: had.filter(function (c) { return at(c) < 0; }) }; };
+    var info = function (it) { return '<span class="tx"><b>' + esc(it.name) + '</b><span>' + esc(it.code) + (it.partNo ? ' · ' + esc(it.partNo) : '') + ' · คงเหลือ ' + esc(it.stock) + ' ' + esc(it.unit || '') + '</span>'; };
+    var drawList = function () {
+      var full = cap && list.length > cap;
+      $('wmFN').innerHTML = 'ในกล่องนี้ ' + list.length + (cap ? ' จาก ' + cap : '') + ' รายการ' + (full ? ' <em>เกินที่ตั้งไว้</em>' : '');
+      $('wmFL').innerHTML = list.map(function (x) {
+        var it = findItem(x.code); if (!it) return ''; var else_ = gridOf(it).filter(function (c) { return c !== slot; });
+        return '<div class="wmf-row">' + thumb(it) + info(it) + (!x.old && else_.length ? '<label class="wmf-mv">ตอนนี้อยู่ ' + esc(else_.map(pretty).join(', ')) + '<select data-k="' + esc(x.code) + '"><option value="">ย้ายมากล่องนี้</option><option value="1"' + (x.keep ? ' selected' : '') + '>อยู่ทั้งสองที่</option></select></label>' : '') + '</span><button type="button" class="wmf-x" data-x="' + esc(x.code) + '" aria-label="เอา ' + esc(it.name) + ' ออก">เอาออก</button></div>';
+      }).join('') || '<div class="wmf-empty">ยังไม่มีรายการ ค้นหาด้านบนแล้วกดเพื่อใส่</div>';
+      var d = diff(); Swal.getConfirmButton().disabled = !(d.add.length + d.remove.length); Swal.resetValidationMessage();
+    };
+    var drawRes = function () {
+      var v = $('wmFQ').value, l = findText(v);
+      $('wmFR').innerHTML = !v.trim() ? '' : l.length ? l.slice(0, 30).map(function (it) {
+        var on = at(String(it.code)) >= 0, g = gridOf(it).filter(function (c) { return c !== slot; });
+        return '<button type="button" class="wmf-row' + (on ? ' on' : '') + '" aria-pressed="' + on + '" data-c="' + esc(it.code) + '">' + thumb(it) + info(it) + (g.length ? '<span>อยู่ที่ ' + esc(g.map(pretty).join(', ')) + '</span>' : '') + '</span><span class="wmf-add">' + (on ? '✓ ใส่แล้ว' : '+ ใส่') + '</span></button>';
+      }).join('') + (l.length > 30 ? '<div class="wmf-empty">เจอ ' + l.length + ' รายการ แสดง 30 รายการแรก พิมพ์เพิ่มเพื่อให้แคบลง</div>' : '') : '<div class="wmf-empty">ไม่พบ "' + esc(v.trim()) + '" ถ้าเป็นของใหม่ ให้เพิ่มรายการเข้าระบบก่อน</div>';
+    };
+    var toggle = function (c) { var i = at(c); if (i >= 0) list.splice(i, 1); else { var old = had.indexOf(c) >= 0; list.push({ code: c, keep: old, old: old }); } drawList(); drawRes(); };
+    Swal.fire({
+      title: 'ใส่รายการในกล่อง', showCancelButton: true, confirmButtonText: 'บันทึก', cancelButtonText: 'ยกเลิก', showLoaderOnConfirm: true, allowOutsideClick: function () { return !Swal.isLoading() && !(diff().add.length + diff().remove.length); },
+      html: '<div class="wmf"><div class="wmf-at">' + esc(pretty(slot)) + '</div>' + (S.sim ? '<div class="wmf-note">ตอนนี้อยู่ในโหมดจำลอง รายการด้านล่างคือของที่บันทึกไว้จริง เมื่อกดบันทึกจะกลับไปผังจริง</div>' : '') +
+        '<input id="wmFQ" type="search" autocomplete="off" enterkeyhint="search" placeholder="ค้นหาชื่อ / รหัส / Part No." aria-label="ค้นหารายการที่จะใส่"><div id="wmFR" class="wmf-res"></div><div id="wmFN" class="wmf-h" aria-live="polite"></div><div id="wmFL"></div></div>',
+      didOpen: function () {
+        var q = $('wmFQ'); drawList(); q.oninput = drawRes;
+        // Enter (หรือเครื่องยิงบาร์โค้ด): ตรงรหัสพอดีหรือเจอรายการเดียว ให้ใส่เลย
+        q.onkeydown = function (e) { if (e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation(); var v = q.value.trim().toLowerCase(), l = findText(v), ex = l.filter(function (it) { return String(it.code).toLowerCase() === v || String(it.partNo || '').toLowerCase() === v; }), p = ex.length === 1 ? ex[0] : l.length === 1 ? l[0] : null; if (p) { if (at(String(p.code)) < 0) toggle(String(p.code)); q.value = ''; drawRes(); } };
+        $('wmFR').onclick = function (e) { var b = e.target.closest('[data-c]'); if (b) toggle(b.getAttribute('data-c')); };
+        $('wmFL').onclick = function (e) { var b = e.target.closest('[data-x]'); if (b) toggle(b.getAttribute('data-x')); };
+        $('wmFL').onchange = function (e) { var i = at(e.target.getAttribute('data-k')); if (i >= 0) list[i].keep = !!e.target.value; };
+        setTimeout(function () { if ($('wmFQ')) $('wmFQ').focus(); }, 60);
+      },
+      preConfirm: function () {
+        var d = diff();
+        if (cap && list.length > cap && list.length > had.length) { Swal.showValidationMessage('กล่องนี้ตั้งไว้ใส่ได้ ' + cap + ' รายการ เอาออกก่อน หรือเพิ่มจำนวนที่ใส่ได้'); return false; }
+        return slotSave(slot, d.add, d.remove).then(function () { return true; }).catch(function (e) { Swal.showValidationMessage(esc(e.message || e)); return false; });
+      }
+    }).then(function (x) {
+      if (!x || !x.isConfirmed) return;
+      var wasSim = !!S.sim; S.sim = null; S.it = ''; S.sel = slot; index();
+      if (wasSim) goTo([slot], slot); else { drawWorld(); side(); tip(); }
+      alertBox('บันทึก ' + esc(pretty(slot)) + ' แล้ว มี ' + (S.occ[slot] || []).length + ' รายการ', 'success');
+    });
+  };
 
   // ---------- จำลองจัดเรียงตามหมวดหมู่ (ยังไม่บันทึกจริง) ----------
   var PAL = ['#5fb4f5', '#f59e0b', '#34d399', '#f472b6', '#a78bfa', '#fb7185', '#22d3ee', '#a3e635', '#fb923c', '#60a5fa', '#e879f9', '#2dd4bf', '#facc15', '#94a3b8', '#c084fc', '#4ade80', '#f87171', '#38bdf8'];
@@ -603,10 +665,14 @@
   }
   function natCmp(a, b) { return String(a.code).localeCompare(String(b.code), 'en', { numeric: true }); }
   function simBuild(k, order) {
-    var slots = slotOrder(), items = allItems(), byCat = {};
-    items.forEach(function (it) { var c = String(it.category || '(ไม่มีหมวด)').trim() || '(ไม่มีหมวด)'; (byCat[c] = byCat[c] || []).push(it); });
+    var all = slotOrder(), fixed = {}, items = allItems(), byCat = {}, taken = {};
+    // กล่องที่ใส่ของไว้จริงแล้วคงไว้ จัดเฉพาะรายการที่ยังไม่มีที่ ลงกล่องที่ว่าง
+    if (S.keep !== false) items.forEach(function (it) { var l = slotsOf(it, true); if (l.length) { fixed[it.code] = l; l.forEach(function (c) { (taken[c] = taken[c] || []).push(it); }); } });
+    var slots = all.filter(function (c) { return !taken[c]; }), nf = Object.keys(fixed).length, nt = Object.keys(taken).length;
+    items.forEach(function (it) { if (fixed[it.code]) return; var c = String(it.category || '(ไม่มีหมวด)').trim() || '(ไม่มีหมวด)'; (byCat[c] = byCat[c] || []).push(it); });
     var cats = Object.keys(byCat); cats.sort(function (a, b) { return order === 'name' ? a.localeCompare(b, 'th') : (byCat[b].length - byCat[a].length); });
-    var sim = { k: k, order: order, blocks: [], occ: {}, slotBlock: {}, assign: {}, over: [], hi: null, total: items.length, slotsAll: slots.length }, ptr = 0;
+    var sim = { k: k, order: order, blocks: [], occ: {}, slotBlock: {}, assign: {}, over: [], hi: null, total: items.length - nf, slotsAll: all.length, fixed: fixed, nf: nf, nt: nt }, ptr = 0;
+    Object.keys(taken).forEach(function (c) { sim.occ[c] = taken[c]; }); Object.keys(fixed).forEach(function (c) { sim.assign[c] = fixed[c]; });
     cats.forEach(function (c, i) {
       var list = byCat[c].sort(natCmp), from = ptr, bi = sim.blocks.length;
       var blk = { cat: c, color: PAL[i % PAL.length], n: list.length, from: slots[from] || null, to: null, slots: 0 }, cnt = 0;
@@ -619,8 +685,8 @@
       ptr++;
       sim.blocks.push(blk);
     });
-    sim.need = ptr;
-    sim.used = Math.min(ptr, slots.length);
+    sim.need = ptr + nt;
+    sim.used = Math.min(ptr, slots.length) + nt;
     return sim;
   }
   function autoK() { var n = slotOrder().length || 1; for (var k = 1; k < 50; k++) if (simBuild(k, 'count').need <= n * 0.9) return k; return 50; }
@@ -630,6 +696,7 @@
     S.tgt = null; S.sel = ''; S.focus = ''; S.zone = 'all'; S.q = ''; S.sim = simBuild(autoK(), 'count'); render();
   };
   window.wmSimSet = function (k, order) { S.tgt = null; var kk = Math.max(1, Math.min(50, Number(k) || 1)); S.sim = simBuild(kk, order || S.sim.order); S.sel = ''; drawWorld(); side(); };
+  window.wmSimKeep = function (v) { S.keep = !!v; wmSimSet(S.sim.k); };
   window.wmSimHi = function (i) {
     var sm = S.sim; if (sm.hi === i) { wmShowAll(); return; }
     sm.hi = i; goTo(Object.keys(sm.slotBlock).filter(function (c) { return sm.slotBlock[c] === i; }), '');
@@ -643,8 +710,9 @@
       '<div class="small text-muted mb-2">จัดเรียงสินค้า ' + fmt(sm.total) + ' รายการ ตามหมวดหมู่ในระบบ เรียงต่อกันตามแล็ค → ชั้น → ช่อง</div>' +
       '<div class="d-flex gap-2 align-items-end flex-wrap mb-2"><label class="small fw-bold">ปกติกล่องละ (รายการ)<input type="number" min="1" max="50" value="' + sm.k + '" class="form-control form-control-sm" style="width:90px" onchange="wmSimSet(this.value)"></label>' +
       '<label class="small fw-bold">เรียงหมวด<select class="form-select form-select-sm" onchange="wmSimSet(' + sm.k + ',this.value)"><option value="count"' + (sm.order === 'count' ? ' selected' : '') + '>มากไปน้อย</option><option value="name"' + (sm.order === 'name' ? ' selected' : '') + '>ตามชื่อ ก-ฮ</option></select></label></div>' +
+      (Object.keys(S.occ).length ? '<label class="wm-keep"><input type="checkbox"' + (S.keep === false ? '' : ' checked') + ' onchange="wmSimKeep(this.checked)"> ไม่ยุ่งกับกล่องที่ใส่ของไว้แล้ว' + (sm.nt ? ' (' + fmt(sm.nt) + ' กล่อง ' + fmt(sm.nf) + ' รายการ)' : '') + '</label>' : '') +
       '<div class="small mb-2">ใช้ช่อง <b>' + fmt(sm.used) + '</b> จาก ' + fmt(sm.slotsAll) + ' (' + util + '%)' + (capN ? ' · กล่องที่ตั้งจำนวนเอง ' + fmt(capN) : '') + (sm.over.length ? ' <span style="color:#f87171"><b>· ไม่พอที่วาง ' + sm.over.length + ' รายการ</b> ต้องใช้ ' + fmt(sm.need) + ' ช่อง เพิ่มรายการต่อกล่องหรือเพิ่มแล็ค</span>' : '') + '</div>' +
-      hitList() + '<div class="small text-muted mt-2">กดหมวดเพื่อซูมไปดู แล้วกดชื่อสินค้าเพื่อไปที่กล่อง</div><div class="wm-blocks">' + sm.blocks.map(function (b, i) { return '<div class="wm-blk' + (sm.hi === i ? ' on' : '') + '" onclick="wmSimHi(' + i + ')"><i class="lg" style="background:' + b.color + '"></i><div class="flex-grow-1"><b>' + esc(b.cat) + '</b> <span class="text-muted">' + b.n + ' รายการ · ' + b.slots + ' ช่อง</span><div class="small text-muted">' + (b.from ? esc(slotLabel(b.from)) + ' → ' + esc(slotLabel(b.to || b.from)) : 'ไม่มีที่วาง') + '</div></div></div>' + (sm.hi === i ? '<div class="wm-items">' + allItems().filter(function (it) { return (String(it.category || '').trim() || '(ไม่มีหมวด)') === b.cat; }).sort(natCmp).map(goRow).join('') + '</div>' : ''); }).join('') + '</div>' +
+      hitList() + '<div class="small text-muted mt-2">กดหมวดเพื่อซูมไปดู แล้วกดชื่อสินค้าเพื่อไปที่กล่อง</div><div class="wm-blocks">' + sm.blocks.map(function (b, i) { return '<div class="wm-blk' + (sm.hi === i ? ' on' : '') + '" onclick="wmSimHi(' + i + ')"><i class="lg" style="background:' + b.color + '"></i><div class="flex-grow-1"><b>' + esc(b.cat) + '</b> <span class="text-muted">' + b.n + ' รายการ · ' + b.slots + ' ช่อง</span><div class="small text-muted">' + (b.from ? esc(slotLabel(b.from)) + ' → ' + esc(slotLabel(b.to || b.from)) : 'ไม่มีที่วาง') + '</div></div></div>' + (sm.hi === i ? '<div class="wm-items">' + allItems().filter(function (it) { return !sm.fixed[it.code] && (String(it.category || '').trim() || '(ไม่มีหมวด)') === b.cat; }).sort(natCmp).map(goRow).join('') + '</div>' : ''); }).join('') + '</div>' +
       '<div id="wmSimAsk"></div><div class="d-flex gap-2 mt-3 flex-wrap"><button class="btn btn-outline-secondary btn-sm" onclick="wmSimCancel()">ยกเลิกการจำลอง</button><button class="btn btn-success btn-sm fw-bold" onclick="wmSimAskApply()">ใช้ผังนี้ (บันทึกจริง)</button></div></div>';
     var top = Array.prototype.map.call(el.querySelectorAll('.wm-blocks,.wm-items'), function (e) { return [e.className, e.scrollTop]; });
     el.innerHTML = h;

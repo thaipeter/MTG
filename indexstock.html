@@ -5672,7 +5672,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
         const _PART_REQ_FNS = ['webSubmitPartRequest', 'webGetMyPartRequests', 'webListPartRequests', 'webUpdatePartRequest'];
         const _STOCK_API_FNS = ['webApiKeyList', 'webApiKeyCreate', 'webApiKeyRevoke'];
         const _NOTES_FNS = ['webNotesList', 'webNotesAdd', 'webNotesUpdate', 'webNotesDelete', 'webNotesSetPhoto', 'webNotesDeletePhoto', 'webNotesClearDone', 'webNotesMarkImported', 'webNotesSetThumb', 'webFileImportCheck', 'webFileImportRecord', 'webFileImportList', 'webRackList', 'webRackSave', 'webRackDelete'];
-        const _BOX_FNS = ['webSlotCapList', 'webSlotCapSave'];
+        const _BOX_FNS = ['webSlotCapList', 'webSlotCapSave', 'webSlotItemsSave'];
         function _gasUrlFor(fn, base) { if (_BOX_FNS.indexOf(fn) !== -1) return String(base).replace(/\/api$/, '/box-api'); if (_NOTES_FNS.indexOf(fn) !== -1) return String(base).replace(/\/api$/, '/notes-api'); return _PART_REQ_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/part-request') : (_STOCK_API_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/stock-api') : base); }
 
         const isGAS = (typeof google !== 'undefined' && google.script && google.script.run && typeof window !== 'undefined' && window.location && window.location.protocol !== 'file:');
@@ -19743,14 +19743,14 @@ function showCatalogResult(category, unit) {
   sync();
 })();
 </script>
-<link rel="stylesheet" href="warehouse.css?v=1a14f36c">
-<link rel="stylesheet" href="flat.css?v=b784db6e">
-<link rel="stylesheet" href="popup.css?v=b784db6e">
+<link rel="stylesheet" href="warehouse.css?v=cfcfec4a">
+<link rel="stylesheet" href="flat.css?v=61e42c5e">
+<link rel="stylesheet" href="popup.css?v=61e42c5e">
 <link rel="stylesheet" href="mobile.css?v=d54e4851">
 <link rel="stylesheet" href="app-m.css?v=d54e4851">
-<script src="warehouse.js?v=1a14f36c"></script>
-<script src="flat.js?v=b784db6e"></script>
-<script>window.APP_V = '202612240026';</script>
+<script src="warehouse.js?v=cfcfec4a"></script>
+<script src="flat.js?v=61e42c5e"></script>
+<script>window.APP_V = '202612240821';</script>
 <script src="mobile.js?v=d54e4851"></script>
 <script src="app-m.js?v=d54e4851"></script>
 </body>
