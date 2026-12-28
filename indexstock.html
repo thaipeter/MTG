@@ -9358,6 +9358,8 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
             el.innerHTML = h;
         }
         // ===== เตือนสำรองข้อมูลนอกระบบ: เริ่มเตือนตั้งแต่ 3 วันก่อนสิ้นเดือน จนกว่าจะดาวน์โหลดของเดือนนี้ =====
+        // วันนี้ตามเวลาไทย (toISOString เป็นเวลา UTC ช่วงเที่ยงคืนถึง 7 โมงเช้าจะได้วันเมื่อวาน)
+        function todayTH() { return new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10); }
         function _bkMonthKey() { const n = new Date(Date.now() + 7 * 3600 * 1000); return n.getUTCFullYear() + '-' + String(n.getUTCMonth() + 1).padStart(2, '0'); }
         function refreshBackupReminder() {
             const el = document.getElementById('backupReminder'); if (!el) return;
@@ -10204,7 +10206,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
             const groups = {}; sel.forEach(r => (groups[r.pick] = groups[r.pick] || []).push(r));
             const queue = Object.keys(groups).map(k => groups[k]); let fin = 0, okN = 0, failN = 0; const fails = [];
             if (!sel.length) document.getElementById('brBar').style.width = '100%';
-            const today = new Date().toISOString().slice(0, 10);
+            const today = todayTH();
             const worker = async () => { while (queue.length) { const grp = queue.shift(); for (const r of grp) {
                 try { const res = await _ntdCall('webTransaction', [{ mode: 'รับเข้า', code: r.pick, qty: r.qty, date: today, user: currentUserProfile.name, userId: currentUserProfile.uid, remark: rk + ' (แถว ' + r.line + ')' }]); if (res && res.success === false) throw new Error(res.error || 'ไม่สำเร็จ'); okN++; r.done = true; }
                 catch (e) { failN++; r.err = String(e && e.message || e); fails.push(r); }
@@ -11594,7 +11596,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
             const allBtn = document.getElementById('txAllBtn'); if (allBtn) allBtn.style.display = isIn ? 'none' : '';
             const _inf = document.getElementById('txInfo'); if (_inf) _inf.style.display = 'none'; const _pv = document.getElementById('txPreview'); if (_pv) _pv.style.display = 'none';
             const txUserEl = document.getElementById('txUser'); txUserEl.value = currentUserProfile.name; txUserEl.readOnly = true; txUserEl.classList.add('bg-light');
-            const txDateEl = document.getElementById('txDate'); txDateEl.value = new Date().toISOString().slice(0, 10);
+            const txDateEl = document.getElementById('txDate'); txDateEl.value = todayTH();
             const catSelect = document.getElementById('txCategory'); catSelect.innerHTML = '<option value="">ทุกหมวดหมู่</option>';
             const uniqueCats = getCombinedCategories(allData.items.concat(allData.tools));
             uniqueCats.forEach(cat => { let opt = document.createElement('option'); opt.value = cat; opt.text = cat; catSelect.appendChild(opt); });
@@ -12758,7 +12760,7 @@ function _doSubmitTransaction(payload, submitBtn, originalText) {
             const userField = document.getElementById('newItemUser');
             if (userField) userField.value = currentUserProfile.name;
             const dateField = document.getElementById('newItemDate');
-            if (dateField) dateField.value = new Date().toISOString().slice(0, 10);
+            if (dateField) dateField.value = todayTH();
             
             if(forcedType) ts.value = forcedType;
             populateCategoryDatalist('categoryOptions', ts.value);
@@ -15268,7 +15270,7 @@ function _doSubmitTransaction(payload, submitBtn, originalText) {
 
         function initReplacementSlipForm() {
             const dateEl = document.getElementById('rplDate');
-            if (dateEl && !dateEl.value) dateEl.value = new Date().toISOString().slice(0, 10);
+            if (dateEl && !dateEl.value) dateEl.value = todayTH();
 
             loadReplacementHeaderSettings();
             rplCartItems = [];
@@ -15336,7 +15338,7 @@ function _doSubmitTransaction(payload, submitBtn, originalText) {
             setV('rplRemark', purpose);
             const days = parseInt(allData.settings?.maxBorrowDays) || parseInt(document.getElementById('setMaxBorrowDays')?.value) || 7;
             const due = new Date(); due.setDate(due.getDate() + days);
-            setV('rplDueDate', due.toISOString().slice(0, 10));
+            setV('rplDueDate', new Date(due.getTime() + 7 * 3600 * 1000).toISOString().slice(0, 10));
             const pool = (allData.items || []).concat(allData.tools || []);
             list.forEach(b => {
                 const f = pool.find(i => i.code === b.itemCode);
@@ -15733,7 +15735,7 @@ function _doSubmitTransaction(payload, submitBtn, originalText) {
         function rplIsOverdue(s) {
             if (s.type !== 'ยืม' || !s.dueDate) return false;
             if (s.status === 'คืนแล้ว' || s.status === 'ยกเลิก') return false;
-            return String(s.dueDate).slice(0, 10) < new Date().toISOString().slice(0, 10);
+            return String(s.dueDate).slice(0, 10) < todayTH();
         }
 
         function renderReplacementHistory() {
@@ -19750,7 +19752,7 @@ function showCatalogResult(category, unit) {
 <link rel="stylesheet" href="app-m.css?v=3d2baeaf">
 <script src="warehouse.js?v=5f961666"></script>
 <script src="flat.js?v=61e42c5e"></script>
-<script>window.APP_V = '202612280820';</script>
+<script>window.APP_V = '202612280827';</script>
 <script src="mobile.js?v=3d2baeaf"></script>
 <script src="app-m.js?v=3d2baeaf"></script>
 </body>
