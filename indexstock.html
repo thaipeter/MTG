@@ -14636,6 +14636,7 @@ function _doSubmitTransaction(payload, submitBtn, originalText) {
         }
 
         function _spOnFound(raw) {
+            if (window._spHook) { window._spHook.found(raw); return; }   // หน้าอื่นยืมกล้องไปใช้ (ผังคลัง)
             const code = raw.trim().toUpperCase();
             const f = document.getElementById('spScanFrame');
             if (f) { f.classList.add('sp-pulse'); setTimeout(() => f.classList.remove('sp-pulse'), 350); }
@@ -14684,7 +14685,7 @@ function _doSubmitTransaction(payload, submitBtn, originalText) {
                         _spH5 = new Html5Qrcode('_sp_qr_');
                         _spH5.scanFile(file, true)
                             .then(t => _spOnFound(t))
-                            .catch(() => Swal.fire({ icon:'error', title:'อ่าน QR ไม่ได้', html:'<small>QR ต้องชัดเจน ไม่เบลอ แสงสว่างพอ</small>', confirmButtonColor:'#5b6af0' }));
+                            .catch(() => window._spHook ? window._spHook.found('') : Swal.fire({ icon:'error', title:'อ่าน QR ไม่ได้', html:'<small>QR ต้องชัดเจน ไม่เบลอ แสงสว่างพอ</small>', confirmButtonColor:'#5b6af0' }));
                     };
                     if (_spH5) {
                         try { _spH5.clear().catch(() => {}).finally(() => { _spH5 = null; doScan(); }); }
@@ -14702,6 +14703,7 @@ function _doSubmitTransaction(payload, submitBtn, originalText) {
             if (panel) panel.style.display = 'none';
             document.body.style.overflow = '';
             _spPaused = false;
+            if (window._spHook) { const h = window._spHook; window._spHook = null; h.close(); }
         }
 
         // legacy stubs
@@ -19745,14 +19747,14 @@ function showCatalogResult(category, unit) {
   sync();
 })();
 </script>
-<link rel="stylesheet" href="warehouse.css?v=5f961666">
+<link rel="stylesheet" href="warehouse.css?v=d8ad3a7b">
 <link rel="stylesheet" href="flat.css?v=d06b8298">
 <link rel="stylesheet" href="popup.css?v=d06b8298">
 <link rel="stylesheet" href="mobile.css?v=3d2baeaf">
 <link rel="stylesheet" href="app-m.css?v=3d2baeaf">
-<script src="warehouse.js?v=5f961666"></script>
+<script src="warehouse.js?v=d8ad3a7b"></script>
 <script src="flat.js?v=d06b8298"></script>
-<script>window.APP_V = '202612280852';</script>
+<script>window.APP_V = '202612280908';</script>
 <script src="mobile.js?v=3d2baeaf"></script>
 <script src="app-m.js?v=3d2baeaf"></script>
 </body>

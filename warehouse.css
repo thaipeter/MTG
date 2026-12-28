@@ -115,3 +115,11 @@ button.wmf-row:hover,button.wmf-row:focus-visible,button.wmf-row.on{background:r
 @media (min-width:992px) and (max-width:1399px){
   #warehouseMap.wm-view .wm-bar{grid-column:1/-1;grid-row:2;margin-top:10px}
 }
+.wmf-q{display:flex;gap:8px}.wmf-q #wmFQ{flex:1 1 auto;min-width:0}
+.wmf-q #wmFS{flex:0 0 auto;min-height:46px;padding:0 16px;border:0;border-radius:8px;background:var(--pp-main,#e8a020);color:var(--pp-main-tx,#1a1200);font-weight:700;font-size:1rem}
+#scannerPanel.wm-scan{z-index:2600!important}#scannerPanel.wm-scan .sp-pill,#scannerPanel.wm-scan #spPill{display:none!important}
+#wmScanBar{position:absolute;left:0;right:0;top:calc(84px + env(safe-area-inset-top,0px));z-index:30;display:flex;gap:10px;align-items:stretch;padding:0 14px}
+#wmScanMsg{flex:1;min-width:0;display:flex;align-items:center;padding:10px 14px;border-radius:10px;background:#1f2937;color:#fff;font-size:1rem;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+#wmScanMsg.ok{background:#15803d}#wmScanMsg.no{background:#b91c1c}
+#wmScanBar button{flex:0 0 auto;min-height:52px;padding:0 18px;border:0;border-radius:10px;background:#f0a020;color:#1a1200;font-weight:700;font-size:1rem}
+#scannerPanel.wm-scan .sp-top-title,#scannerPanel.wm-scan .sp-top-sub{visibility:hidden;height:0;overflow:hidden;margin:0;padding:0}

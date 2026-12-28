@@ -648,6 +648,40 @@
     return allItems().filter(function (it) { var t = (it.code + ' ' + it.name + ' ' + (it.partNo || '')).toLowerCase(); return w.every(function (x) { return t.indexOf(x) !== -1; }); })
       .sort(function (a, b) { return rank(a) - rank(b) || natCmp(a, b); });
   }
+  // ---------- สแกนต่อเนื่อง: ใช้กล้องของหน้าสแกนเดิม (scannerPanel) ----------
+  // QR ของเราเก็บรหัสสินค้า / ป้ายโรงงานมีเลข Part No. ยาว ใช้ได้ถ้าตรงกับสินค้าเดียว
+  function scanFind(raw) {
+    var v = String(raw).trim().toLowerCase(), all = allItems(), l = all.filter(function (it) { return String(it.code).toLowerCase() === v; });
+    if (!l.length) l = all.filter(function (it) { return v && String(it.partNo || '').toLowerCase() === v; });
+    if (!l.length) { var n = v.match(/\d{10,}/g) || []; l = all.filter(function (it) { var t = ' ' + it.name + ' ' + (it.partNo || '') + ' '; return n.some(function (x) { return new RegExp('\\D' + x + '\\D').test(t); }); }); }
+    return l;
+  }
+  function scanMsg(t, ok) {
+    var m = $('wmScanMsg'); if (!m) return; m.textContent = t; m.className = ok === true ? 'ok' : ok === false ? 'no' : '';
+    if (ok != null && navigator.vibrate) try { navigator.vibrate(ok ? 80 : [60, 60, 60]); } catch (e) {}
+  }
+  function scanOpen(add, count, done) {
+    var pn = $('scannerPanel'); if (!pn) return; var last = '', at = 0;
+    var bar = document.createElement('div'); bar.id = 'wmScanBar'; bar.innerHTML = '<div id="wmScanMsg" role="status" aria-live="polite">ส่อง QR ที่ถุง ใส่ได้ต่อเนื่องหลายรายการ</div><button type="button">เสร็จ (' + count() + ')</button>';
+    var btn = bar.querySelector('button'); btn.onclick = function () { closeScannerPanel(); }; pn.appendChild(bar); pn.classList.add('wm-scan');
+    var again = function () { if (window._spHook === hook && _spStream) setTimeout(function () { if (window._spHook === hook && _spStream) _spStartLoop($('spVideoEl')); }, 350); };
+    var hook = {
+      found: function (raw) {
+        raw = String(raw || '').trim(); var same = raw && raw === last && Date.now() - at < 2500; at = Date.now(); last = raw;
+        if (!same) {
+          var l = raw ? scanFind(raw) : [], it = l.length === 1 ? l[0] : null;
+          if (!raw) scanMsg('อ่าน QR ในรูปไม่ได้ ถ่ายใหม่ให้ชัดขึ้น', false);
+          else if (l.length > 1) scanMsg('ป้ายนี้ตรงกับ ' + l.length + ' รายการ ใช้ QR ของคลังแทน', false);
+          else if (!it) scanMsg('ไม่พบ "' + raw.slice(0, 40) + '" ในระบบ', false);
+          else { var r = add(String(it.code)); scanMsg((r.ok ? '✓ ' : '') + it.name + (r.note ? ' · ' + r.note : ''), r.ok); }
+          btn.textContent = 'เสร็จ (' + count() + ')'; $('spManualInp').value = ''; $('spNcInp').value = '';
+        }
+        again();
+      },
+      close: function () { bar.remove(); pn.classList.remove('wm-scan'); done(); }
+    };
+    window._spHook = hook; openQRScanner();
+  }
   window.wmFill = function () {
     var slot = S.sel; if (!slot) return;
     var had = (S.occ[slot] || []).map(function (it) { return String(it.code); }), list = had.map(function (c) { return { code: c, keep: true, old: true }; }), cap = S.caps[slot] || 0;
@@ -660,7 +694,7 @@
       $('wmFL').innerHTML = list.map(function (x) {
         var it = findItem(x.code); if (!it) return ''; var else_ = gridOf(it).filter(function (c) { return c !== slot; });
         return '<div class="wmf-row">' + thumb(it) + info(it) + (!x.old && else_.length ? '<label class="wmf-mv">ตอนนี้อยู่ ' + esc(else_.map(pretty).join(', ')) + '<select data-k="' + esc(x.code) + '"><option value="">ย้ายมากล่องนี้</option><option value="1"' + (x.keep ? ' selected' : '') + '>อยู่ทั้งสองที่</option></select></label>' : '') + '</span><button type="button" class="wmf-x" data-x="' + esc(x.code) + '" aria-label="เอา ' + esc(it.name) + ' ออก">เอาออก</button></div>';
-      }).join('') || '<div class="wmf-empty">ยังไม่มีรายการ ค้นหาด้านบนแล้วกดเพื่อใส่</div>';
+      }).join('') || '<div class="wmf-empty">ยังไม่มีรายการ ค้นหาหรือสแกนด้านบนเพื่อใส่</div>';
       var d = diff(); Swal.getConfirmButton().disabled = !(d.add.length + d.remove.length); Swal.resetValidationMessage();
     };
     var drawRes = function () {
@@ -674,7 +708,7 @@
     Swal.fire({
       title: 'ใส่รายการในกล่อง', showCancelButton: true, confirmButtonText: 'บันทึก', cancelButtonText: 'ยกเลิก', showLoaderOnConfirm: true, allowOutsideClick: function () { return !Swal.isLoading() && !(diff().add.length + diff().remove.length); },
       html: '<div class="wmf"><div class="wmf-at">' + esc(pretty(slot)) + '</div>' + (S.sim ? '<div class="wmf-note">ตอนนี้อยู่ในโหมดจำลอง รายการด้านล่างคือของที่บันทึกไว้จริง เมื่อกดบันทึกจะกลับไปผังจริง</div>' : '') +
-        '<input id="wmFQ" type="search" autocomplete="off" enterkeyhint="search" placeholder="ค้นหาชื่อ / รหัส / Part No." aria-label="ค้นหารายการที่จะใส่"><div id="wmFR" class="wmf-res"></div><div id="wmFN" class="wmf-h" aria-live="polite"></div><div id="wmFL"></div></div>',
+        '<div class="wmf-q"><input id="wmFQ" type="search" autocomplete="off" enterkeyhint="search" placeholder="ค้นหาชื่อ / รหัส / Part No." aria-label="ค้นหารายการที่จะใส่"><button type="button" id="wmFS"><i class="fas fa-qrcode" aria-hidden="true"></i> สแกน</button></div><div id="wmFR" class="wmf-res"></div><div id="wmFN" class="wmf-h" aria-live="polite"></div><div id="wmFL"></div></div>',
       didOpen: function () {
         var q = $('wmFQ'); drawList(); q.oninput = drawRes;
         // Enter (หรือเครื่องยิงบาร์โค้ด): ตรงรหัสพอดีหรือเจอรายการเดียว ให้ใส่เลย
@@ -682,7 +716,16 @@
         $('wmFR').onclick = function (e) { var b = e.target.closest('[data-c]'); if (b) toggle(b.getAttribute('data-c')); };
         $('wmFL').onclick = function (e) { var b = e.target.closest('[data-x]'); if (b) toggle(b.getAttribute('data-x')); };
         $('wmFL').onchange = function (e) { var i = at(e.target.getAttribute('data-k')); if (i >= 0) list[i].keep = !!e.target.value; };
-        setTimeout(function () { if ($('wmFQ')) $('wmFQ').focus(); }, 60);
+        $('wmFS').onclick = function () {
+          q.blur();
+          scanOpen(function (c) {
+            if (at(c) >= 0) return { ok: true, note: 'อยู่ในกล่องนี้แล้ว' };
+            if (cap && list.length >= cap) return { ok: false, note: 'กล่องเต็ม ใส่ได้ ' + cap + ' รายการ' };
+            var g = gridOf(findItem(c)).filter(function (x) { return x !== slot; }); toggle(c); return { ok: true, note: g.length ? 'ย้ายมาจาก ' + g.map(pretty).join(', ') : '' };
+          }, function () { return list.length; }, function () { if ($('wmFL')) { q.value = ''; drawRes(); } });
+        };
+        // มือถือไม่เปิดคีย์บอร์ดเอง จะได้กดสแกนได้ทันที
+        if (!window.matchMedia('(pointer:coarse)').matches) setTimeout(function () { if ($('wmFQ')) $('wmFQ').focus(); }, 60);
       },
       preConfirm: function () {
         var d = diff();
