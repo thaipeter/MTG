@@ -5201,6 +5201,10 @@ function executeSubmitCart(mode, signatureBase64) {
 
   callGASQueued('webBatchTransaction', [payloads, signatureBase64], res => {
     handleSuccess((res && res.pendingCount) || payloads.length);
+    if (res && res.pendingCount && res.pendingCount < payloads.length) {
+      const why = String(res.error || '').replace(/ไม่สามารถบันทึกลายเซ็นได้: [^,]*(, )?/, '').replace(/[,: ]+$/, '');
+      Swal.fire({ icon: 'warning', title: `ส่งได้ ${res.pendingCount} จาก ${payloads.length} รายการ`, text: why, confirmButtonText: 'รับทราบ' });
+    }
     callGAS('getInventoryData', [], d => { allData = d; renderList(mode, ''); renderReturnList(); }, null);
     loadMineApproval();
   }, err => {
@@ -5364,7 +5368,7 @@ function handleQR(code) {
 const GAS_URL = (typeof __GAS_URL__ !== 'undefined') ? __GAS_URL__ : '';
 const _PART_REQ_FNS = ['webSubmitPartRequest', 'webGetMyPartRequests', 'webListPartRequests', 'webUpdatePartRequest'];
 const _NOTES_FNS = ['webNotesList', 'webNotesAdd', 'webNotesUpdate', 'webNotesDelete', 'webNotesSetPhoto', 'webNotesDeletePhoto', 'webNotesClearDone', 'webNotesMarkImported', 'webNotesSetThumb'];
-function _gasUrlFor(fn, base) { if (fn === 'webSlotMap') return String(base).replace(/\/api$/, '/box-api'); if (_NOTES_FNS.indexOf(fn) !== -1) return String(base).replace(/\/api$/, '/notes-api'); return _PART_REQ_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/part-request') : (fn === 'webReadLabelPhoto' ? String(base).replace(/\/api$/, '/label-read') : base); }
+function _gasUrlFor(fn, base) { if (fn === 'webAttachSignature') return String(base).replace(/\/api$/, '/sign-api'); if (fn === 'webSlotMap') return String(base).replace(/\/api$/, '/box-api'); if (_NOTES_FNS.indexOf(fn) !== -1) return String(base).replace(/\/api$/, '/notes-api'); return _PART_REQ_FNS.indexOf(fn) !== -1 ? String(base).replace(/\/api$/, '/part-request') : (fn === 'webReadLabelPhoto' ? String(base).replace(/\/api$/, '/label-read') : base); }
 
 
 // 🆕 ═══════════════════════════════════════════════════
@@ -5480,7 +5484,20 @@ function _handleSessionExpired() {
   }
 }
 
+// ลายเซ็น: ส่งเก็บผ่าน sign-api หลังคำขอเข้าระบบ (api เดิมเก็บไม่ได้ถ้าชื่อผู้ใช้เป็นภาษาไทย)
+// ทำที่ callGAS เพื่อให้คำขอที่ค้างตอนออฟไลน์แล้วส่งทีหลังได้ลายเซ็นด้วย
+function _attachSignature(rows, sig, n) {
+  callGAS('webAttachSignature', [{ signature: sig, codes: rows.map(r => r.code) }], () => {}, e => {
+    if (n > 0) setTimeout(() => _attachSignature(rows, sig, n - 1), 2500);
+    else showToast('ส่งคำขอแล้ว แต่ลายเซ็นไม่เข้าระบบ แจ้งแอดมินได้เลย', 'error');
+  });
+}
+
 function callGAS(fn, args, onOk, onFail) {
+  if (fn === 'webBatchTransaction' && args && args[1]) {
+    const _ok = onOk, _rows = args[0] || [], _sig = args[1];
+    onOk = res => { _attachSignature(_rows, _sig, 2); if (_ok) _ok(res); };
+  }
   // 1. ถ้ารันอยู่บน Google Apps Script Web App (มี google.script.run) ให้ใช้ช่องทางหลักเสมอ เพื่อเลี่ยงปัญหา CORS
   if (typeof google !== 'undefined' && google.script && google.script.run) {
     let done = false;
