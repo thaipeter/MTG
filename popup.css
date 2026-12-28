@@ -80,3 +80,25 @@ html body #slipReceiptModal .modal-footer{justify-content:flex-end!important}
 /* ปุ่ม/แถบสีทอง: ตัวหนังสือต้องเข้มถึงจะอ่านออก */
 html body .btn.btn-warning,html body .btn.btn-warning *,html:not(.flat) body .btn.btn-theme,html:not(.flat) body .btn.btn-theme *{color:#1a1200!important}
 html body .modal .card-header.bg-primary,html body .modal .card-header.bg-primary *{color:#1a1200!important}
+
+/* ---------- รายการในแผงขวา: ใช้ความสูงเต็มแผง ไม่ล็อกไว้แบบป๊อปอัพเก่า ---------- */
+@media screen{
+  html body #receiveHistoryModal #rhTimelineWrap{max-height:none!important;overflow:visible!important}
+  html body .pp-side .swal2-html-container>div[style*="max-height:55vh"],html body .pp-side .swal2-html-container>div[style*="max-height:60vh"]{max-height:calc(100vh - 250px)!important}
+}
+/* จอคอม: ข้อมูลสินค้าอยู่กับที่ เลื่อนเฉพาะประวัติ */
+@media screen and (min-width:769px) and (min-height:560px){
+  html body #receiveHistoryModal .modal-body{display:flex;flex-direction:column;overflow:hidden!important}
+  html body #receiveHistoryModal .modal-body>div{flex:0 0 auto}
+  html body #receiveHistoryModal .modal-body>div:has(#rhTimelineWrap){flex:1 1 auto;min-height:0;overflow-y:auto}
+}
+@media screen{html body #receiveHistoryModal .modal-body>div:first-child{padding-top:16px!important}}
+@media screen and (max-width:768px){
+  html body #receiveHistoryModal .modal-body>div:first-child{flex-wrap:wrap;gap:12px!important;padding-left:16px!important;padding-right:16px!important}
+  html body #receiveHistoryModal .modal-body>div:first-child>.flex-grow-1{flex:1 1 0!important;min-width:0}
+  html body #receiveHistoryModal #rhItemName{font-size:1rem!important}
+  html body #receiveHistoryModal .modal-body>div:first-child>div:last-child{flex:1 1 100%!important;align-items:stretch!important}
+  html body #receiveHistoryModal #rhPills{justify-content:flex-start!important}
+  html body #receiveHistoryModal #rhPills .rh-pill{min-height:40px}
+  html body #receiveHistoryModal #rhTotalCount{display:none}
+}
