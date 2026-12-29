@@ -3681,7 +3681,7 @@ function compressImageFile(file, maxWidth = 1000, maxHeight = 1000, quality = 0.
                                             <h5 class="fw-bold mb-3 text-primary"><i class="fas fa-eye me-2"></i> ตัวอย่างป้ายสด (Live Preview)</h5>
                                             <p class="text-muted small mb-3">ลองรูดแท่งเลื่อนด้านซ้ายดู — ตัวอย่างด้านล่างจะขยับตามทันที ไม่ต้องเดาว่าตัวเลขที่ใส่จะออกมาหน้าตาแบบไหน</p>
                                             <div class="d-flex justify-content-center align-items-center bg-white border rounded p-3" style="min-height:220px;overflow:auto;">
-                                                <div id="qrStickerPreviewBox"></div>
+                                                <div id="qrStickerPreviewBox" style="width:100%"></div>
                                             </div>
                                         </div>
                                     </div>
@@ -14033,33 +14033,8 @@ function _doSubmitTransaction(payload, submitBtn, originalText) {
                             padding: 0; 
                             background: white; 
                         }
-                        .label-card { 
-                            width: ${widthMm}mm; 
-                            height: ${heightMm}mm; 
-                            page-break-inside: avoid; 
-                            page-break-after: always;
-                            display: flex; 
-                            box-sizing: border-box;
-                            padding: ${margin}px;
-                            border: 1px dashed #cbd5e1;
-                            overflow: hidden;
-                            ${orientation === 'landscape' ? 'flex-direction: row; align-items: center; justify-content: space-around;' : 'flex-direction: column; align-items: center; justify-content: center;'}
-                            text-align: ${orientation === 'landscape' ? 'left' : 'center'};
-                        }
-                        .qr-placeholder { 
-                            display: flex; 
-                            justify-content: center; 
-                            align-items: center;
-                        }
-                        .details-container {
-                            display: flex;
-                            flex-direction: column;
-                            ${orientation === 'landscape' ? 'align-items: flex-start; margin-left: 8px; max-width: calc(100% - ' + qrSize + 'px);' : 'align-items: center; margin-top: 8px;'}
-                            word-break: break-word;
-                        }
-                        .item-name { font-size: ${nameFs}px; font-weight: 700; color: #1e293b; margin: 0 0 3px 0; line-height: 1.2; }
-                        .item-code { font-size: ${codeFs}px; font-family: monospace; background: #f1f5f9; padding: 1px 5px; border-radius: 4px; border: 1px solid #cbd5e1; margin: 0 0 3px 0; font-weight: bold; display: inline-block; }
-                        .item-meta { font-size: ${metaFs}px; color: #64748b; margin: 0 0 2px 0; }
+                        ${_qrLabelCss(settings)}
+                        .label-card { page-break-inside: avoid; page-break-after: always; }
                         @media print { 
                             .label-card { border: none; } 
                         }
@@ -14068,39 +14043,8 @@ function _doSubmitTransaction(payload, submitBtn, originalText) {
                 <body>
                     <div id="labels-container"></div>
                     <script>
-                        // ★ เพิ่มใหม่ — ย่อขนาดตัวหนังสือลงอัตโนมัติทีละนิด ถ้าเนื้อหา (ชื่อ+รหัส+หมวด+ตำแหน่ง)
-                        // ยาวเกินจนล้นออกจากขอบป้ายสติกเกอร์ที่ตั้งไว้ แทนที่จะปล่อยให้ตัดขาด/ล้นออกไปเฉยๆ
-                        // ทำงานทีละใบ (แต่ละใบมีความยาวชื่อไม่เท่ากัน) หยุดย่อทันทีที่พอดีแล้ว ไม่ย่อเกินความจำเป็น
-                        // มีขั้นต่ำกันไม่ให้เล็กจนอ่านไม่ออก (ย่อได้สุดแค่ 55% ของขนาดเดิม)
-                        function fitLabelCardText(card, isLandscape) {
-                            const els = card.querySelectorAll('.item-name, .item-code, .item-meta');
-                            if (!els.length) return;
-                            const baseSizes = Array.from(els).map(el => parseFloat(getComputedStyle(el).fontSize));
-                            const MIN_SCALE = 0.55;
-                            let scale = 1;
-                            let guard = 0;
-                            function isOverflowing() {
-                                return isLandscape ? card.scrollWidth > card.clientWidth + 1 : card.scrollHeight > card.clientHeight + 1;
-                            }
-                            while (guard < 30) {
-                                if (!isOverflowing() || scale <= MIN_SCALE) break;
-                                scale = Math.max(MIN_SCALE, scale * 0.94);
-                                els.forEach((el, i) => { el.style.fontSize = (baseSizes[i] * scale) + 'px'; });
-                                guard++;
-                            }
-                            // ★ เพิ่ม: ย่อสุดแล้วยังไม่พอ (ชื่อยาวมากจริงๆ) → ตัดข้อมูลที่สำคัญน้อยสุดออกทีละบรรทัด
-                            // (หมวดหมู่/ตำแหน่ง — เอาอันที่ต่อท้ายสุดออกก่อน) เก็บชื่อ+รหัสไว้เป็นอันดับแรกเสมอ
-                            // แทนที่จะปล่อยให้ overflow:hidden ตัดขาดกลางบรรทัดแบบไม่สวย หรือ (บั๊กเดิม) ล้นไปทับใบถัดไป
-                            if (isOverflowing()) {
-                                const metas = Array.from(card.querySelectorAll('.item-meta')).reverse();
-                                for (const meta of metas) {
-                                    if (!isOverflowing()) break;
-                                    meta.style.display = 'none';
-                                }
-                            }
-                        }
-
-                        const items = ${JSON.stringify(itemsToPrint)};
+                        ${fitLabelCardText.toString()}
+                        const items = ${JSON.stringify(itemsToPrint.map(i => ({ ...i, name: escapeHtml(i.name), code: String(i.code), category: escapeHtml(i.category || ''), location: escapeHtml(i.location || '') })))};
                         const container = document.getElementById('labels-container');
                         items.forEach((item, index) => {
                             const card = document.createElement('div'); card.className = 'label-card';
@@ -14119,14 +14063,14 @@ function _doSubmitTransaction(payload, submitBtn, originalText) {
                         window.onload = function() {
                             setTimeout(() => {
                                 items.forEach((item, index) => { new QRCode(document.getElementById('qr-' + index), { text: item.code, width: ${qrSize}, height: ${qrSize}, colorDark: "#000000", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M }); });
-                                setTimeout(() => {
+                                setTimeout(async () => {
+                                    await Promise.race([document.fonts ? document.fonts.ready : 0, new Promise(r => setTimeout(r, 3000))]);   // วัดหลังฟอนต์ไทยโหลดเสร็จ
                                     // ★ เพิ่ม: ย่อตัวหนังสือให้พอดีป้ายทีละใบ ก่อนสั่งพิมพ์จริง
-                                    const isLandscape = ${orientation === 'landscape' ? 'true' : 'false'};
                                     Array.from(container.children).forEach(card => {
                                         // ★ แก้บั๊ก: เดิมถ้าใบไหน error กลางคัน (เช่น ชื่อยาวผิดปกติ) forEach จะหยุดทำงาน
                                         // ทันทีทั้งลูป ทำให้ทุกใบที่เหลือหลังจากนั้นไม่ถูกย่อ/ตัดข้อความเลยสักใบ
                                         // ครอบด้วย try/catch แยกทีละใบ กันไม่ให้ใบเดียวพังแล้วลากใบอื่นพังตามไปด้วย
-                                        try { fitLabelCardText(card, isLandscape); }
+                                        try { fitLabelCardText(card); }
                                         catch (e) { console.error('fitLabelCardText error on card:', card, e); }
                                     });
                                     window.print();
@@ -15012,49 +14956,84 @@ function _doSubmitTransaction(payload, submitBtn, originalText) {
         // ★ เพิ่มใหม่ — วาด "ตัวอย่างป้ายสด" ในหน้าตั้งค่า ให้เห็นภาพจริงว่าป้ายจะออกมาหน้าตาแบบไหน
         // ก่อนสั่งพิมพ์จริง เพื่อให้ปรับขนาดได้ง่ายด้วยการดูภาพเทียบ ไม่ต้องนึกภาพจากตัวเลขในหัวเอง
         // สเกลลงมาพอดีกับกล่อง preview (ไม่เกิน ~260px ด้านที่ยาวที่สุด) เพื่อไม่ให้ป้ายขนาดใหญ่ล้นออกจากกล่อง
+        // ===== ป้าย QR: ใช้ร่วมกันทั้งพิมพ์ทีละใบ พิมพ์หลายใบ และตัวอย่างในหน้าตั้งค่า =====
+        function _qrLabelCss(s) {
+            const f = (s.fontScale || 100) / 100, land = s.orientation === 'landscape';
+            return `
+                .label-card { width: ${s.widthMm}mm; height: ${s.heightMm}mm; display: flex; box-sizing: border-box; padding: ${s.margin}px; border: 1px dashed #cbd5e1; overflow: hidden; background: #fff;
+                    ${land ? 'flex-direction: row; align-items: center; justify-content: space-around; text-align: left;' : 'flex-direction: column; align-items: center; justify-content: center; text-align: center;'} }
+                .qr-placeholder { display: flex; justify-content: center; align-items: center; flex: 0 0 auto; }
+                .details-container { display: flex; flex-direction: column; min-width: 0; flex: 0 ${land ? 1 : 0} auto; word-break: break-word;
+                    ${land ? `align-items: flex-start; margin-left: 8px; max-width: calc(100% - ${s.qrSize + 8}px);` : 'align-items: center; margin-top: 8px; max-width: 100%;'} }
+                .item-name { font-size: ${(13 * f).toFixed(1)}px; font-weight: 700; color: #1e293b; margin: 0 0 3px 0; line-height: 1.2; }
+                .item-code { font-size: ${(11 * f).toFixed(1)}px; font-family: monospace; background: #f1f5f9; color: #000; padding: 1px 5px; border-radius: 4px; border: 1px solid #cbd5e1; margin: 0 0 3px 0; font-weight: bold; display: inline-block; line-height: 1.5; }
+                .item-meta { font-size: ${(10 * f).toFixed(1)}px; color: #64748b; margin: 0 0 2px 0; line-height: 1.5; }`;
+        }
+
+        // ย่อตัวหนังสือให้อยู่ในป้ายทั้งแนวกว้างและแนวสูง (เดิมแนวนอนเช็คแต่ความกว้าง ชื่อยาวจึงถูกตัดหัวท้าย)
+        // ลำดับ: ย่อตัวหนังสือ -> ซ่อนตำแหน่ง/หมวด -> ตัดท้ายชื่อด้วย …  รหัสสินค้าไม่ถูกตัดเสมอ
+        // หมายเหตุ: ฟังก์ชันนี้ถูกส่งเข้าหน้าต่างพิมพ์เป็นข้อความ ห้ามอ้างตัวแปรข้างนอก
+        function fitLabelCardText(card) {
+            const box = card.querySelector('.details-container'), els = Array.from(card.querySelectorAll('.item-name, .item-code, .item-meta'));
+            if (!box || !els.length) return 'ok';
+            const base = els.map(el => parseFloat(getComputedStyle(el).fontSize)), pad = parseFloat(getComputedStyle(card).paddingTop) || 0;
+            const name = card.querySelector('.item-name'), metas = Array.from(card.querySelectorAll('.item-meta')).reverse(), qr = card.querySelector('.qr-placeholder');
+            const over = () => {
+                const c = card.getBoundingClientRect(), k = c.width / card.offsetWidth || 1, e = 0.6 * k, p = (pad + 1) * k;
+                const rs = els.concat(qr || []).filter(el => el.offsetParent !== null || el.offsetHeight).map(el => el.getBoundingClientRect());
+                return rs.some(r => (r.top < c.top + p - e || r.bottom > c.bottom - p + e || r.left < c.left + p - e || r.right > c.right - p + e)) || els.some(el => el !== name && el.scrollWidth > el.clientWidth + 2);
+            };
+            const FLOOR = 5.5;   // เล็กกว่านี้พิมพ์แล้วอ่านไม่ออก
+            const tryScales = () => {
+                for (let k = 1; ; k *= 0.96) {
+                    els.forEach((el, i) => { el.style.fontSize = Math.max(Math.min(FLOOR, base[i]), base[i] * k) + 'px'; });
+                    if (!over()) return true;
+                    if (base.every(b => b * k <= FLOOR)) return false;
+                }
+            };
+            if (tryScales()) return 'ok';
+            for (const m of metas) { m.style.display = 'none'; if (tryScales()) return 'ok'; }
+            if (name) {
+                name.style.display = '-webkit-box'; name.style.webkitBoxOrient = 'vertical'; name.style.overflow = 'hidden';
+                for (let n = 12; n >= 1; n--) { name.style.webkitLineClamp = String(n); if (!over()) return name.scrollHeight > name.clientHeight + 1 ? 'cut' : 'ok'; }
+            }
+            return 'cut';
+        }
+
         function renderQrStickerPreview() {
             const box = document.getElementById('qrStickerPreviewBox');
             if (!box) return;
-
-            const widthMm = parseInt(document.getElementById('globalQrWidthMm')?.value) || 50;
-            const heightMm = parseInt(document.getElementById('globalQrHeightMm')?.value) || 80;
-            const qrSizePx = parseInt(document.getElementById('globalQrSize')?.value) || 120;
-            const marginPx = parseInt(document.getElementById('globalQrMargin')?.value) ?? 10;
-            const fontScale = (parseInt(document.getElementById('globalQrFontScale')?.value) || 100) / 100; // ★ เพิ่ม: ตัวคูณขนาดตัวอักษร
-            const orientation = document.getElementById('globalQrOrientation')?.value || 'portrait';
-            const showName = document.getElementById('globalQrShowName')?.checked !== false;
-            const showCode = document.getElementById('globalQrShowCode')?.checked !== false;
-            const showCategory = document.getElementById('globalQrShowCategory')?.checked !== false;
-            const showLocation = document.getElementById('globalQrShowLocation')?.checked !== false;
-
-            // สเกลป้าย (มม. → px จำลอง) ให้พอดีกับกรอบ preview เสมอไม่ว่าจะตั้งขนาดจริงเท่าไหร่
-            const MAX_PREVIEW_PX = 260;
-            const scale = Math.min(MAX_PREVIEW_PX / widthMm, MAX_PREVIEW_PX / heightMm, 6);
-            const boxW = Math.max(60, widthMm * scale);
-            const boxH = Math.max(60, heightMm * scale);
-            // ขนาด QR/margin ที่ตั้งเป็น px จริงของป้าย ก็ต้องสเกลลงมาตามสัดส่วนเดียวกัน (คร่าวๆ เทียบ 96px = 25.4mm)
-            const pxToMmRatio = 25.4 / 96;
-            const qrSizeScaled = Math.max(16, qrSizePx * pxToMmRatio * scale);
-            const marginScaled = Math.max(2, marginPx * pxToMmRatio * scale);
-
-            const flexDir = orientation === 'landscape' ? 'row' : 'column';
-            // ★ เพิ่ม: คูณขนาดฐาน (10px/9px) ด้วย fontScale เพื่อให้ตัวอย่างตรงกับป้ายที่พิมพ์จริง
-            const nameFsPrev = (10 * fontScale).toFixed(1);
-            const metaFsPrev = (9 * fontScale).toFixed(1);
-            const textLines = [];
-            if (showName) textLines.push(`<div style="font-weight:700;font-size:${nameFsPrev}px;line-height:1.2;">ชื่อสินค้าตัวอย่าง</div>`);
-            if (showCode) textLines.push(`<div style="font-size:${metaFsPrev}px;color:#555;">CODE-001</div>`);
-            if (showCategory) textLines.push(`<div style="font-size:${metaFsPrev}px;color:#555;">หมวดหมู่: ตัวอย่าง</div>`);
-            if (showLocation) textLines.push(`<div style="font-size:${metaFsPrev}px;color:#555;">ตำแหน่ง: A1-01</div>`);
-            const textHtml = textLines.length ? textLines.join('') : '<div style="font-size:9px;color:#bbb;">(ไม่แสดงข้อมูลข้อความ)</div>';
-
-            box.innerHTML = `
-                <div style="width:${boxW}px;height:${boxH}px;padding:${marginScaled}px;background:#fff;border:1px dashed #999;display:flex;flex-direction:${flexDir};align-items:center;justify-content:center;gap:6px;box-shadow:0 1px 4px rgba(0,0,0,.1);overflow:hidden;">
-                    <div style="width:${qrSizeScaled}px;height:${qrSizeScaled}px;flex-shrink:0;background:repeating-linear-gradient(45deg,#111 0 3px,#fff 3px 6px);border:1px solid #111;"></div>
-                    <div style="text-align:${orientation === 'landscape' ? 'left' : 'center'};overflow:hidden;">${textHtml}</div>
-                </div>
-                <div class="text-center text-muted small mt-2" style="width:100%">ขนาดจริง ${widthMm}×${heightMm} มม. (ย่อสเกลเพื่อแสดงตัวอย่าง)</div>
-            `;
+            // หน้ายังไม่แสดง วัดขนาดไม่ได้ รอจนเห็นกรอบแล้วค่อยวาด
+            if (box.offsetParent === null) {
+                if (!box._io) { box._io = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting)) { box._io.disconnect(); box._io = null; renderQrStickerPreview(); } }); box._io.observe(box.parentElement); }
+                return;
+            }
+            const val = (id, d) => { const n = parseInt(document.getElementById(id)?.value); return Number.isFinite(n) ? n : d; };
+            const on = id => document.getElementById(id)?.checked !== false;
+            const st = {
+                widthMm: val('globalQrWidthMm', 50), heightMm: val('globalQrHeightMm', 80), qrSize: val('globalQrSize', 120), margin: val('globalQrMargin', 10),
+                fontScale: val('globalQrFontScale', 100), orientation: document.getElementById('globalQrOrientation')?.value || 'portrait'
+            };
+            // ใช้สินค้าจริง: ชื่อยาวปานกลาง กับชื่อยาวที่สุดในระบบ จะได้เห็นว่าล้นหรือไม่ก่อนพิมพ์
+            const all = (allData.items || []).filter(i => i.name).slice().sort((x, y) => String(x.name).length - String(y.name).length);
+            const demo = { name: 'ชื่อสินค้าตัวอย่าง', code: 'CODE-001', category: 'ตัวอย่าง', location: 'A1-01' };
+            const samples = all.length ? [['ชื่อยาวปานกลาง', all[Math.floor(all.length / 2)]], ['ชื่อยาวที่สุดในระบบ', all[all.length - 1]]] : [['ตัวอย่าง', demo]];
+            const pxW = st.widthMm * 96 / 25.4, pxH = st.heightMm * 96 / 25.4, k = Math.min(236 / pxW, 230 / pxH, 3);
+            // วาดใน shadow DOM กฎขนาดตัวอักษรของหน้าเว็บจะได้ไม่มาทับ ให้เหมือนหน้าพิมพ์จริง
+            const root = box.shadowRoot || box.attachShadow({ mode: 'open' });
+            root.innerHTML = `<style>:host{font-family:'Sarabun',sans-serif}${_qrLabelCss(st)}</style><div style="display:flex;flex-wrap:wrap;gap:20px;justify-content:center;width:100%">` + samples.map(([t, it]) => `
+                <div><div style="width:${pxW * k}px;height:${pxH * k}px;"><div style="transform:scale(${k});transform-origin:0 0;width:${pxW}px;height:${pxH}px;"><div class="label-card"><div class="qr-placeholder" style="width:${st.qrSize}px;height:${st.qrSize}px"></div><div class="details-container">
+                    ${on('globalQrShowName') ? `<div class="item-name">${escapeHtml(it.name)}</div>` : ''}${on('globalQrShowCode') ? `<p class="item-code">${escapeHtml(it.code)}</p>` : ''}
+                    ${on('globalQrShowCategory') && it.category ? `<p class="item-meta">หมวด: ${escapeHtml(it.category)}</p>` : ''}${on('globalQrShowLocation') && it.location ? `<p class="item-meta">ตำแหน่ง: ${escapeHtml(it.location)}</p>` : ''}
+                </div></div></div></div><div style="margin-top:8px;font-size:14px;line-height:1.5;max-width:${Math.max(pxW * k, 160)}px;color:var(--text-muted,#94a3b8)">${t}<span class="qr-pv-note"></span></div></div>`).join('') + `</div>
+                <div style="width:100%;text-align:center;margin-top:12px;font-size:14px;color:var(--text-muted,#94a3b8)">ขนาดจริง ${st.widthMm}×${st.heightMm} มม. (ขยายเพื่อแสดงตัวอย่าง)</div>`;
+            root.querySelectorAll('.label-card').forEach((card, i) => {
+                const q = card.querySelector('.qr-placeholder');
+                try { new QRCode(q, { text: String(samples[i][1].code), width: st.qrSize, height: st.qrSize, correctLevel: QRCode.CorrectLevel.M }); }
+                catch (e) { q.style.background = 'repeating-linear-gradient(45deg,#111 0 3px,#fff 3px 6px)'; }
+                const r = fitLabelCardText(card), note = root.querySelectorAll('.qr-pv-note')[i];
+                if (r === 'cut') { note.textContent = ' — ยาวเกินป้าย จะตัดท้ายด้วย … ลองลดขนาด QR หรือเพิ่มขนาดป้าย'; note.style.color = '#f87171'; }
+            });
         }
 
         function saveGlobalQRSettings() {
@@ -15140,31 +15119,7 @@ function _doSubmitTransaction(payload, submitBtn, originalText) {
                             align-items: center; 
                             box-sizing: border-box;
                         }
-                        .label-card { 
-                            border: 1px dashed #94a3b8; 
-                            width: 100%; 
-                            height: 100%; 
-                            padding: ${margin}px; 
-                            box-sizing: border-box; 
-                            display: flex; 
-                            overflow: hidden;
-                            ${orientation === 'landscape' ? 'flex-direction: row; align-items: center; justify-content: space-around;' : 'flex-direction: column; align-items: center; justify-content: center;'}
-                            text-align: ${orientation === 'landscape' ? 'left' : 'center'};
-                        }
-                        .qr-placeholder { 
-                            display: flex; 
-                            justify-content: center; 
-                            align-items: center;
-                        }
-                        .details-container {
-                            display: flex;
-                            flex-direction: column;
-                            ${orientation === 'landscape' ? 'align-items: flex-start; margin-left: 8px; max-width: calc(100% - ' + qrSize + 'px);' : 'align-items: center; margin-top: 8px;'}
-                            word-break: break-word;
-                        }
-                        .item-name { font-size: ${nameFs}px; font-weight: 700; color: #1e293b; margin: 0 0 3px 0; line-height: 1.2; }
-                        .item-code { font-size: ${codeFs}px; font-family: monospace; background: #f1f5f9; padding: 1px 5px; border-radius: 4px; border: 1px solid #cbd5e1; margin: 0 0 3px 0; font-weight: bold; display: inline-block; }
-                        .item-meta { font-size: ${metaFs}px; color: #64748b; margin: 0 0 2px 0; }
+                        ${_qrLabelCss(settings)}
                         @media print { 
                             body { width: ${widthMm}mm; height: ${heightMm}mm; } 
                             .label-card { border: none; } 
@@ -15175,49 +15130,21 @@ function _doSubmitTransaction(payload, submitBtn, originalText) {
                     <div class="label-card">
                         <div id="qr-single" class="qr-placeholder"></div>
                         <div class="details-container">
-                            ${showName ? `<h3 class="item-name">${name}</h3>` : ''}
+                            ${showName ? `<h3 class="item-name">${escapeHtml(name)}</h3>` : ''}
                             ${showCode ? `<p class="item-code">${code}</p>` : ''}
                             ${showCat && category ? `<p class="item-meta">หมวด: ${category}</p>` : ''}
                             ${showLoc && location ? `<p class="item-meta">ตำแหน่ง: ${location}</p>` : ''}
                         </div>
                     </div>
                     <script>
-                        // ★ เพิ่มใหม่ — ย่อขนาดตัวหนังสือลงอัตโนมัติทีละนิด ถ้าเนื้อหาล้นออกจากขอบป้ายที่ตั้งไว้
-                        // (เหมือนกับที่แก้ใน printBulkQRCodes ด้านบน — จุดนี้คือแบบพิมพ์ทีละ 1 ใบ)
-                        function fitLabelCardText(card, isLandscape) {
-                            const els = card.querySelectorAll('.item-name, .item-code, .item-meta');
-                            if (!els.length) return;
-                            const baseSizes = Array.from(els).map(el => parseFloat(getComputedStyle(el).fontSize));
-                            const MIN_SCALE = 0.55;
-                            let scale = 1;
-                            let guard = 0;
-                            function isOverflowing() {
-                                return isLandscape ? card.scrollWidth > card.clientWidth + 1 : card.scrollHeight > card.clientHeight + 1;
-                            }
-                            while (guard < 30) {
-                                if (!isOverflowing() || scale <= MIN_SCALE) break;
-                                scale = Math.max(MIN_SCALE, scale * 0.94);
-                                els.forEach((el, i) => { el.style.fontSize = (baseSizes[i] * scale) + 'px'; });
-                                guard++;
-                            }
-                            // ★ เพิ่ม: ย่อสุดแล้วยังไม่พอ (ชื่อยาวมากจริงๆ) → ตัดข้อมูลที่สำคัญน้อยสุดออกทีละบรรทัด
-                            // (หมวดหมู่/ตำแหน่ง — เอาอันที่ต่อท้ายสุดออกก่อน) เก็บชื่อ+รหัสไว้เป็นอันดับแรกเสมอ
-                            // แทนที่จะปล่อยให้ overflow:hidden ตัดขาดกลางบรรทัดแบบไม่สวย หรือ (บั๊กเดิม) ล้นไปทับใบถัดไป
-                            if (isOverflowing()) {
-                                const metas = Array.from(card.querySelectorAll('.item-meta')).reverse();
-                                for (const meta of metas) {
-                                    if (!isOverflowing()) break;
-                                    meta.style.display = 'none';
-                                }
-                            }
-                        }
+                        ${fitLabelCardText.toString()}
                         window.onload = function() {
                             setTimeout(() => {
                                 new QRCode(document.getElementById('qr-single'), { text: "${code}", width: ${qrSize}, height: ${qrSize}, colorDark: "#000000", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
-                                setTimeout(() => {
+                                setTimeout(async () => {
+                                    await Promise.race([document.fonts ? document.fonts.ready : 0, new Promise(r => setTimeout(r, 3000))]);   // วัดหลังฟอนต์ไทยโหลดเสร็จ
                                     // ★ เพิ่ม: ย่อตัวหนังสือให้พอดีป้าย ก่อนสั่งพิมพ์จริง (ครอบ try/catch กันพังแล้วไม่พิมพ์เลย)
-                                    const isLandscape = ${orientation === 'landscape' ? 'true' : 'false'};
-                                    try { fitLabelCardText(document.querySelector('.label-card'), isLandscape); }
+                                    try { fitLabelCardText(document.querySelector('.label-card')); }
                                     catch (e) { console.error('fitLabelCardText error:', e); }
                                     window.print(); window.close();
                                 }, 800);
@@ -19754,7 +19681,7 @@ function showCatalogResult(category, unit) {
 <link rel="stylesheet" href="app-m.css?v=3d2baeaf">
 <script src="warehouse.js?v=d8ad3a7b"></script>
 <script src="flat.js?v=d06b8298"></script>
-<script>window.APP_V = '202612280908';</script>
+<script>window.APP_V = '202612291348';</script>
 <script src="mobile.js?v=3d2baeaf"></script>
 <script src="app-m.js?v=3d2baeaf"></script>
 </body>
